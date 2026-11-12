@@ -51,7 +51,7 @@ if (!$task) {
     http_response_code(404);
     exit('Task not found.');
 }
-if (!canAccessProject(
+if (!canEditProject(
     $con,
     (int) $task['project_id'],
     (string) ($_SESSION['role'] ?? ''),

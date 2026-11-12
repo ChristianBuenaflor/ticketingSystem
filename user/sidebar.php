@@ -1,7 +1,7 @@
 <?php
 date_default_timezone_set('Asia/Manila');
 
-function sidebarLinkIsCurrent($href)
+function sidebarPathIsCurrent($href)
 {
     $currentPath = realpath($_SERVER['SCRIPT_FILENAME']);
     $linkPath = parse_url($href, PHP_URL_PATH);
@@ -10,20 +10,46 @@ function sidebarLinkIsCurrent($href)
     return $currentPath && $targetPath && $currentPath === $targetPath;
 }
 
+function sidebarLinkIsCurrent($href)
+{
+    if (!sidebarPathIsCurrent($href)) {
+        return false;
+    }
+
+    $query = parse_url($href, PHP_URL_QUERY);
+    if (!$query) {
+        return !isset($_GET['list']);
+    }
+
+    parse_str($query, $linkParams);
+    foreach ($linkParams as $key => $value) {
+        if (!isset($_GET[$key]) || (string) $_GET[$key] !== (string) $value) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 $usersMenuIsActive = sidebarLinkIsCurrent('../users/clients.php')
     || sidebarLinkIsCurrent('../users/admins.php')
-    || sidebarLinkIsCurrent('../users/list.php');
+    || sidebarPathIsCurrent('../users/list.php');
 $settingsMenuIsActive = sidebarLinkIsCurrent('../settings/my-profile.php')
     || sidebarLinkIsCurrent('../settings/ticket-category.php');
 
-$query = "SELECT * FROM users WHERE user_id = $user_id";
+$query = "SELECT users.email, users.role, users_info.first_name, users_info.last_name
+          FROM users
+          LEFT JOIN users_info ON users_info.user_id = users.user_id
+          WHERE users.user_id = " . (int) $user_id;
 $result = mysqli_query($con, $query);
 if (mysqli_num_rows($result) > 0) {
     while ($row = $result->fetch_assoc()) {
-        $username = strtolower($row['email']);
+        $username = strtolower((string) $row['email']);
         $user_role = normalizeUserRole($row['role']);
+        $accountName = trim((string) ($row['first_name'] ?? '') . ' ' . (string) ($row['last_name'] ?? ''));
     }
 }
+$accountName = $accountName ?: 'Account name unavailable';
 ?>
 
 <aside id="sidebar" class="sidebar break-point-sm has-bg-image">
@@ -38,15 +64,10 @@ if (mysqli_num_rows($result) > 0) {
             <i class="ri-admin-line"></i>
           <?php } ?>
         </div>
-        <h5 style="line-height: .8em; margin:0; padding:0">
-          <?php
-          if ($user_role === 'clerk') {
-            echo "Clerk Portal";
-          } else {
-            echo htmlspecialchars(ucfirst($user_role), ENT_QUOTES, 'UTF-8');
-          }
-          ?>
-          <br><span style="line-height:1em;font-size:.6rem;"><?= $username ?></span>
+        <h5 class="sidebar-account-copy">
+          <span class="sidebar-account-name"><?= htmlspecialchars($accountName, ENT_QUOTES, 'UTF-8') ?></span>
+          <span class="sidebar-account-email" title="<?= htmlspecialchars($username, ENT_QUOTES, 'UTF-8') ?>"><?= preg_replace('/(@)/', '$1<wbr>', htmlspecialchars($username, ENT_QUOTES, 'UTF-8')) ?></span>
+          <span class="sidebar-account-role"><?= htmlspecialchars(ucfirst($user_role), ENT_QUOTES, 'UTF-8') ?></span>
         </h5>
       </div>
     </div>
@@ -73,8 +94,9 @@ if (mysqli_num_rows($result) > 0) {
           </li>
           <!-- SHOW ONLY FOR ADMIN / SUPER_ADMIN -->
           <?php if (isManagementRole($user_role)) { ?>
-            <li class="menu-item<?= sidebarLinkIsCurrent('../users/list.php') ? ' active' : '' ?>">
-                <a href="../users/list.php?list=clerk"<?= sidebarLinkIsCurrent('../users/list.php') ? ' aria-current="page"' : '' ?>>
+            <?php if (canManageAccounts($user_role)) { ?>
+            <li class="menu-item<?= sidebarLinkIsCurrent('../users/list.php?list=clerk') ? ' active' : '' ?>">
+                <a href="../users/list.php?list=clerk"<?= sidebarLinkIsCurrent('../users/list.php?list=clerk') ? ' aria-current="page"' : '' ?>>
                 <span class="menu-icon"><i class="ri-user-settings-line"></i></span>
                   <span class="menu-title">Clerks</span>
               </a>
@@ -89,18 +111,18 @@ if (mysqli_num_rows($result) > 0) {
               </a>
               <div class="sub-menu-list">
                 <ul>
-                  <li class="menu-item<?= sidebarLinkIsCurrent('../users/list.php') ? ' active' : '' ?>">
-                    <a href="../users/list.php?list=admin"<?= sidebarLinkIsCurrent('../users/list.php') ? ' aria-current="page"' : '' ?>>
+                  <li class="menu-item<?= sidebarLinkIsCurrent('../users/list.php?list=admin') ? ' active' : '' ?>">
+                    <a href="../users/list.php?list=admin"<?= sidebarLinkIsCurrent('../users/list.php?list=admin') ? ' aria-current="page"' : '' ?>>
                       <span class="menu-title"><span class="menu-icon"><i class="ri-account-pin-circle-line"></i></span>&nbsp;Admins</span>
                     </a>
                   </li>
-                  <li class="menu-item<?= sidebarLinkIsCurrent('../users/list.php') ? ' active' : '' ?>">
-                    <a href="../users/list.php?list=director"<?= sidebarLinkIsCurrent('../users/list.php') ? ' aria-current="page"' : '' ?>>
+                  <li class="menu-item<?= sidebarLinkIsCurrent('../users/list.php?list=director') ? ' active' : '' ?>">
+                    <a href="../users/list.php?list=director"<?= sidebarLinkIsCurrent('../users/list.php?list=director') ? ' aria-current="page"' : '' ?>>
                       <span class="menu-title"><span class="menu-icon"><i class="ri-admin-line"></i></span>&nbsp;Directors</span>
                     </a>
                   </li>
-                  <li class="menu-item<?= sidebarLinkIsCurrent('../users/list.php') ? ' active' : '' ?>">
-                    <a href="../users/list.php?list=head"<?= sidebarLinkIsCurrent('../users/list.php') ? ' aria-current="page"' : '' ?>>
+                  <li class="menu-item<?= sidebarLinkIsCurrent('../users/list.php?list=head') ? ' active' : '' ?>">
+                    <a href="../users/list.php?list=head"<?= sidebarLinkIsCurrent('../users/list.php?list=head') ? ' aria-current="page"' : '' ?>>
                       <span class="menu-title"><span class="menu-icon"><i class="ri-admin-line"></i></span>&nbsp;Heads</span>
                     </a>
                   </li>
@@ -112,6 +134,7 @@ if (mysqli_num_rows($result) > 0) {
                 </ul>
               </div>
             </li>
+            <?php } ?>
 
             <li class="menu-item<?= sidebarLinkIsCurrent('../evaluations/list.php') ? ' active' : '' ?>">
               <a href="../evaluations/list.php"<?= sidebarLinkIsCurrent('../evaluations/list.php') ? ' aria-current="page"' : '' ?>>

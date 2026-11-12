@@ -99,7 +99,9 @@ $userRole = normalizeUserRole((string) $_SESSION['role']);
         <div class="row mt-4 card shadow-sm">
           <div class="card-header d-flex" style="justify-content: space-between;">
             <h6>User - Projects</h6>
-            <button class="btn btn-add" data-bs-toggle="modal" data-bs-target="#addProjectM"><i class="ri-add-circle-fill"></i> Add Project</button>
+            <?php if (canCreateProject($userRole)) { ?>
+              <button class="btn btn-add" data-bs-toggle="modal" data-bs-target="#addProjectM"><i class="ri-add-circle-fill"></i> Add Project</button>
+            <?php } ?>
           </div>
           <div class="card-body" id="project_results">
 
@@ -175,6 +177,7 @@ $userRole = normalizeUserRole((string) $_SESSION['role']);
                       </td>
                       <td style="width: 100px;" class="position-relative td<?= $project_id ?>"><?= $status ?>
 
+                        <?php if ($userRole === 'admin' || ($userRole === 'director' && (int) $row['created_by'] === (int) $user_id)) { ?>
                         <!-- Delete Button -->
                         <div class="btn-group dropstart" style="padding:0; position:absolute; top:4px; right:12px">
                           <button type="button" class="btn" style="padding:0; border:0" data-bs-toggle="dropdown" aria-expanded="false">
@@ -193,6 +196,7 @@ $userRole = normalizeUserRole((string) $_SESSION['role']);
                           </ul>
                         </div>
                         <!-- Delete Button -->
+                        <?php } ?>
                       </td>
                     </tr>
 

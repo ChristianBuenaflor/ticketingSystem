@@ -36,6 +36,10 @@ if (empty($_SESSION['logged_in']) || (int) ($_SESSION['user_id'] ?? 0) < 1) {
 if (!isManagementRole((string) ($_SESSION['role'] ?? ''))) {
     ticketAjaxResponse(403, ['status' => 403, 'message' => 'Forbidden.']);
 }
+if ($_SERVER['REQUEST_METHOD'] === 'POST'
+    && isReadOnlyRole((string) ($_SESSION['role'] ?? ''))) {
+    ticketAjaxResponse(403, ['status' => 403, 'message' => 'Forbidden.']);
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST'
     && (!isset($_POST['csrf_token'], $_SESSION['csrf_token'])

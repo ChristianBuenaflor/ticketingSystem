@@ -96,7 +96,7 @@ if (mysqli_num_rows($resultuserP) > 0) {
                                                                                     echo ' padding-top:28px; padding-bottom:28px;';
                                                                                   } ?>">
             <h6 style="color:#ffffff;">Clerks</h6>
-            <?php if (isManagementRole($userRole)) { ?>
+            <?php if (canManageAccounts($userRole)) { ?>
               <button class="btn btn-add" data-bs-toggle="modal" data-bs-target="#addUserM"><i class="ri-add-circle-fill"></i> Add User</button>
             <?php } ?>
           </div>
@@ -158,7 +158,7 @@ if (mysqli_num_rows($resultuserP) > 0) {
                             } else { ?><?= $skype ?><?php } ?></td>
                         <td class="position-relative"><?= $roles ?>
                           <?php
-                          if (isManagementRole($userRole)) {
+                          if (canManageAccounts($userRole)) {
                           ?>
                             <!-- Delete Button -->
                             <div class="btn-group dropstart" style="padding:0; position:absolute; top:20px; right:12px">
@@ -166,6 +166,15 @@ if (mysqli_num_rows($resultuserP) > 0) {
                                 <i class="ri-more-2-line"></i>
                               </button>
                               <ul class="dropdown-menu mt-1" style="border-radius: 0; padding:0">
+                                <a href="#" class="updateUser"
+                                  data-user-id="<?= (int) $users_id ?>"
+                                  data-first-name="<?= htmlspecialchars($first_name, ENT_QUOTES, 'UTF-8') ?>"
+                                  data-last-name="<?= htmlspecialchars($last_name, ENT_QUOTES, 'UTF-8') ?>"
+                                  data-email="<?= htmlspecialchars($emails, ENT_QUOTES, 'UTF-8') ?>"
+                                  data-phone="<?= htmlspecialchars($phone, ENT_QUOTES, 'UTF-8') ?>"
+                                  data-role="<?= htmlspecialchars(normalizeUserRole($roles), ENT_QUOTES, 'UTF-8') ?>">
+                                  <li style="font-size:.7rem; padding:6px 12px;" class="dropdown-item"><i style="font-weight: 1000; color:darkorange" class="ri-file-edit-line"></i> UPDATE USER</li>
+                                </a>
                                 <a onclick="javascript:return confirm('Delete this user? you cannot undo this action.');" href="../delete.php?deleteID=<?= $users_id ?>&from=clients">
                                   <li style="font-size:.7rem; padding:6px 12px;" class="dropdown-item"><i style="font-weight: 1000; color:red" class="ri-user-unfollow-fill"></i> DELETE USER</li>
                                 </a>
@@ -221,6 +230,7 @@ if (mysqli_num_rows($resultuserP) > 0) {
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <form id='add-users'>
+          <input type="hidden" name="user_id" id="m_userId">
           <div class="modal-body">
             <div class="row">
               <div class="col-3">
@@ -244,7 +254,7 @@ if (mysqli_num_rows($resultuserP) > 0) {
                 <label class='form-label'>Email Address</label>
               </div>
               <div class="col">
-                <input required name="email_address" id="emailAddress" autocomplete="off" placeholder="Email Address" class="form-inputs form-control form-control-sm focus-ring focus-ring-light" type="text">
+                <input required name="email_address" id="emailAddress" autocomplete="off" placeholder="Email Address" class="form-inputs form-control form-control-sm focus-ring focus-ring-light" type="email">
               </div>
             </div>
 
@@ -412,6 +422,30 @@ if (mysqli_num_rows($resultuserP) > 0) {
 </script>
 
 <script>
+  $(document).on('click', '.updateUser', function(event) {
+    event.preventDefault();
+    $('#add-users')[0].reset();
+    $('#m_userId').val($(this).data('user-id'));
+    $('#firstName').val($(this).data('first-name'));
+    $('#lastName').val($(this).data('last-name'));
+    $('#emailAddress').val($(this).data('email'));
+    $('#phone').val($(this).data('phone'));
+    $('#user_type').val($(this).data('role')).trigger('change');
+    $('#addUserMLabel').text('Update User');
+    $('#default-message').text('Update account details.');
+    $('#addUserBtn').html('<i class="ri-checkbox-circle-fill"></i> Save');
+    $('#addUserM').modal('show');
+  });
+
+  $('#addUserM').on('hidden.bs.modal', function() {
+    $('#add-users')[0].reset();
+    $('#m_userId').val('');
+    $('#user_type').val('').trigger('change');
+    $('#addUserMLabel').text('Add User');
+    $('#default-message').html('<i class="ri-refresh-line"></i> Auto generated password will send to email.');
+    $('#addUserBtn').html('<i class="ri-checkbox-circle-fill"></i> Add');
+  });
+
   $(document).ready(function() {
     $('#add-users').submit(function(event) {
       // Prevent default form submission
@@ -437,7 +471,8 @@ if (mysqli_num_rows($resultuserP) > 0) {
 
       // Get form data
       var formData = new FormData(this);
-      formData.append("add-user", true);
+      var isUpdate = $('#m_userId').val() !== '';
+      formData.append(isUpdate ? "update-user" : "add-user", true);
 
 
 
@@ -454,9 +489,16 @@ if (mysqli_num_rows($resultuserP) > 0) {
           var res = jQuery.parseJSON(response);
 
 
-          if (res.status == 100) {
+          if (res.status == 100 || res.status == 105 || res.status == 200) {
+            var wasUpdated = res.status == 200;
             $('#add-users')[0].reset();
             $('#added-ticket-id').text(res.id);
+            $('#liveToast .toast-header strong').text(wasUpdated ? 'UPDATED' : (res.status == 100 ? 'SUCCESS' : 'EMAIL NOT SENT'));
+            $('#liveToast .toast-body').text(wasUpdated
+              ? 'Updated successfully: ' + res.id
+              : (res.status == 100
+                ? 'Added successfully: ' + res.id
+                : 'User added, but the account email could not be sent. ' + res.email_error));
             $('#user_type').val('').prop('selected', true).trigger('change');
             $('#addUserM').modal('hide');
             $('#user-results').load("clients.php #user-results", function() {
@@ -476,26 +518,6 @@ if (mysqli_num_rows($resultuserP) > 0) {
 
             });
 
-
-
-            var email = res.email;
-            var subject = res.subject;
-            var message = res.message;
-            $.ajax({
-              url: 'send.php',
-              method: 'POST',
-              data: {
-                email: email,
-                subject: subject,
-                message: message,
-                csrf_token: <?= json_encode($csrf_token) ?>
-              },
-              success: function(response) {},
-              error: function(xhr, status, error) {
-                console.error(xhr.responseText); // Log any error
-
-              }
-            });
 
 
             setTimeout(showToast, 500);

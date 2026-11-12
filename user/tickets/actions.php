@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $userId = (int) ($_SESSION['user_id'] ?? 0);
 $role = normalizeUserRole((string) ($_SESSION['role'] ?? ''));
-if (empty($_SESSION['logged_in']) || $userId < 1 || !isManagementRole($role)) {
+if (empty($_SESSION['logged_in']) || $userId < 1 || !isManagementRole($role) || isReadOnlyRole($role)) {
     http_response_code(403);
     exit('Forbidden.');
 }

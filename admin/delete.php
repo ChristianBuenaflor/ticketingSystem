@@ -6,6 +6,10 @@ if (empty($_SESSION['logged_in']) || !isManagementRole((string) ($_SESSION['role
   http_response_code(403);
   exit('Forbidden');
 }
+if (isReadOnlyRole((string) $_SESSION['role'])) {
+  http_response_code(403);
+  exit('Forbidden');
+}
 
 if (isset($_GET['deleteID'])) {
   $id = $_GET['deleteID'];
@@ -19,7 +23,7 @@ if($from == 'projectComments'){
 
   $commentProject = mysqli_query($con, "SELECT project_id FROM project_comments WHERE comment_id = $id");
   $comment = $commentProject ? mysqli_fetch_assoc($commentProject) : null;
-  if (!$comment || !canAccessProject($con, (int) $comment['project_id'], (string) $_SESSION['role'], (int) $_SESSION['user_id'])) {
+  if (!$comment || !canEditProject($con, (int) $comment['project_id'], (string) $_SESSION['role'], (int) $_SESSION['user_id'])) {
     http_response_code(403);
     exit('Forbidden');
   }
@@ -35,7 +39,7 @@ if($from == 'taskComments'){
     INNER JOIN projects_task ON projects_task.task_id = task_comments.task_id
     WHERE task_comments.comment_id = $id");
   $comment = $commentProject ? mysqli_fetch_assoc($commentProject) : null;
-  if (!$comment || !canAccessProject($con, (int) $comment['project_id'], (string) $_SESSION['role'], (int) $_SESSION['user_id'])) {
+  if (!$comment || !canEditProject($con, (int) $comment['project_id'], (string) $_SESSION['role'], (int) $_SESSION['user_id'])) {
     http_response_code(403);
     exit('Forbidden');
   }
@@ -49,7 +53,7 @@ if($from == 'files'){
 
   
 $project_id = $_GET['project_id'];
-if (!canAccessProject($con, (int) $project_id, (string) $_SESSION['role'], (int) $_SESSION['user_id'])) {
+if (!canEditProject($con, (int) $project_id, (string) $_SESSION['role'], (int) $_SESSION['user_id'])) {
   http_response_code(403);
   exit('Forbidden');
 }
@@ -92,7 +96,7 @@ $result = mysqli_query($con, $sql);
 
 if($from == 'projects'){
 
-  if (!canAccessProject($con, (int) $id, (string) $_SESSION['role'], (int) $_SESSION['user_id'])) {
+  if (!canEditProject($con, (int) $id, (string) $_SESSION['role'], (int) $_SESSION['user_id'])) {
     http_response_code(403);
     exit('Forbidden');
   }
@@ -126,6 +130,10 @@ if($from == 'projects'){
 
 
 if($from == 'users'){
+  if (!canManageAccounts((string) $_SESSION['role'])) {
+    http_response_code(403);
+    exit('Forbidden');
+  }
 
   $sql = "delete from `users_info` where user_id =$id";
   $result = mysqli_query($con, $sql);

@@ -6,6 +6,49 @@ function isManagementRole(string $role): bool
     return in_array($role, ['admin', 'director', 'head'], true);
 }
 
+function canManageAccounts(string $role): bool
+{
+    $role = normalizeUserRole($role);
+    return in_array($role, ['admin', 'director'], true);
+}
+
+function canCreateProject(string $role): bool
+{
+    return canManageAccounts($role);
+}
+
+function isReadOnlyRole(string $role): bool
+{
+    return normalizeUserRole($role) === 'head';
+}
+
+function canEditProject(mysqli $connection, int $projectId, string $role, int $userId): bool
+{
+    $role = normalizeUserRole($role);
+    if ($role === 'head' || $projectId < 1) {
+        return false;
+    }
+
+    if ($role === 'director') {
+        $stmt = $connection->prepare('SELECT created_by FROM projects WHERE project_id = ?');
+        if (!$stmt) {
+            return false;
+        }
+
+        $stmt->bind_param('i', $projectId);
+        if (!$stmt->execute()) {
+            $stmt->close();
+            return false;
+        }
+
+        $project = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        return $project && (int) $project['created_by'] === $userId;
+    }
+
+    return canAccessProject($connection, $projectId, $role, $userId);
+}
+
 function canAccessTicket(array $ticket, string $role, int $userId): bool
 {
     $role = normalizeUserRole($role);

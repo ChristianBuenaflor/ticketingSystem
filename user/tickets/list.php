@@ -74,7 +74,7 @@ $user_role = normalizeUserRole((string) $_SESSION['role']);
 
         <div class="row mt-4 card shadow-sm">
           <div class="card-header d-flex" style="justify-content: space-between; background-color:#a60212;<?php if (!isManagementRole($user_role)) { ?> padding-top:28px; padding-bottom:28px; <?php } ?>">
-            <?php if (isManagementRole($user_role)): ?>
+            <?php if (canManageAccounts($user_role)): ?>
                 <button class="btn btn-add" data-bs-toggle="modal" data-bs-target="#addTicketM">
                   <i class="ri-add-circle-fill"></i> Add Ticket
                 </button>
@@ -289,7 +289,7 @@ $user_role = normalizeUserRole((string) $_SESSION['role']);
                           ?>
                           <span class="badge <?= $ticket_status ?>"><?= $ticket_status ?></span>
 
-                          <?php if (isManagementRole($user_role)) { ?>
+                          <?php if (canManageAccounts($user_role)) { ?>
                           <!-- Delete Button -->
                           <div class="btn-group dropstart" style="padding:0; position:absolute; top:0; right:12px">
                             <button type="button" class="btn" style="padding:0; border:0" data-bs-toggle="dropdown" aria-expanded="false">
@@ -346,7 +346,7 @@ $user_role = normalizeUserRole((string) $_SESSION['role']);
   </div>
   <!-- partial -->
 
-  <?php if (isManagementRole($user_role)): ?>
+  <?php if (canManageAccounts($user_role)): ?>
   <div class="modal fade" id="addTicketM" data-bs-backdrop="static" tabindex="-1" data-bs-keyboard="false" aria-labelledby="addTicketMLabel" aria-hidden="true">
     <div class="modal-dialog">
       <div class="modal-content">
@@ -479,7 +479,7 @@ $user_role = normalizeUserRole((string) $_SESSION['role']);
             <div style="display:flex; justify-content:space-between; width:100%">
               <div>
                 <?php
-                if (isManagementRole($user_role)) {
+                if (canManageAccounts($user_role)) {
                 ?>
                   <button class="upload-file-btn btn" type="button"><i style="font-size:.9rem" class="ri-camera-fill"></i>&nbsp; Upload File</button>
                 <?php } ?>

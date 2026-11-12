@@ -7,6 +7,10 @@ if (empty($_SESSION['logged_in']) || (int) ($_SESSION['user_id'] ?? 0) < 1
   http_response_code(401);
   exit('Authentication required.');
 }
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isReadOnlyRole((string) $_SESSION['role'])) {
+  http_response_code(403);
+  exit('Forbidden.');
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST'
     && (!isset($_POST['csrf_token'], $_SESSION['csrf_token'])
       || !hash_equals($_SESSION['csrf_token'], (string) $_POST['csrf_token']))) {

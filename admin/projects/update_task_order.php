@@ -11,7 +11,7 @@ if(isset($_POST['taskId'], $_POST['newOrder'])) {
     $taskId = (int) $_POST['taskId'];
     $taskResult = mysqli_query($con, "SELECT project_id FROM projects_task WHERE task_id = $taskId");
     $task = $taskResult ? mysqli_fetch_assoc($taskResult) : null;
-    if (!$task || !canAccessProject(
+    if (!$task || !canEditProject(
         $con,
         (int) $task['project_id'],
         (string) ($_SESSION['role'] ?? ''),

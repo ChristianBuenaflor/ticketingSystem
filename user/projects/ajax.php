@@ -54,6 +54,22 @@ if ($requestedProjectId > 0
   http_response_code(403);
   exit('Forbidden.');
 }
+$isProjectWrite = $_SERVER['REQUEST_METHOD'] === 'POST' || isset($_GET['deletetaskid']);
+if ($isProjectWrite && isReadOnlyRole($user_role)) {
+  http_response_code(403);
+  exit('Forbidden.');
+}
+if ($isProjectWrite && $user_role === 'director') {
+  $isProjectCreation = isset($_POST['add-project'])
+    && trim((string) ($_POST['m_projectId'] ?? '')) === '';
+  $isTaskCreation = isset($_POST['add-task'])
+    && (int) ($_POST['m_taskId'] ?? 0) === 0;
+  if (!$isProjectCreation && !$isTaskCreation
+    && !canEditProject($con, $requestedProjectId, $user_role, $user_id)) {
+    http_response_code(403);
+    exit('Forbidden.');
+  }
+}
 
 if (isset($_GET['shareusers']) || isset($_POST['share-project']) || isset($_POST['unshare-project'])) {
   if (!isManagementRole($user_role)) {
@@ -1274,7 +1290,7 @@ if (isset($_POST['add-task'])) {
 
 
 if (isset($_POST['add-project'])) {
-  if (!isManagementRole($user_role)) {
+  if (!canCreateProject($user_role)) {
     http_response_code(403);
     echo json_encode(['status' => 403]);
     exit;

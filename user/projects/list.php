@@ -118,7 +118,7 @@ $user_role = normalizeUserRole((string) $_SESSION['role']);
                                     ?> padding-top:28px; padding-bottom:28px; <?php } ?>">
             <h6>User - Projects</h6>
             <?php 
-            if(isManagementRole($user_role)){
+            if(canCreateProject($user_role)){
             ?>
             <button class="btn btn-add" data-bs-toggle="modal" data-bs-target="#addProjectM"><i class="ri-add-circle-fill"></i> Add Project</button>
             <?php 
@@ -200,7 +200,7 @@ $user_role = normalizeUserRole((string) $_SESSION['role']);
                       </td>
                       <td style="width: 100px;" class="position-relative td<?= $project_id ?>"><?= $status ?>
 
-                      <?php if(isManagementRole($user_role)){ ?>
+                      <?php if ($user_role === 'admin' || ($user_role === 'director' && (int) $row['created_by'] === (int) $user_id)) { ?>
                         <!-- Delete Button -->
                         <div class="btn-group dropstart" style="padding:0; position:absolute; top:4px; right:12px">
                           <button type="button" class="btn" style="padding:0; border:0" data-bs-toggle="dropdown" aria-expanded="false">

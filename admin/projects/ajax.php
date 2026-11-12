@@ -45,6 +45,20 @@ if ($requestedProjectId > 0
   http_response_code(403);
   exit('Forbidden.');
 }
+$isProjectWrite = $_SERVER['REQUEST_METHOD'] === 'POST' || isset($_GET['deletetaskid']);
+if ($isProjectWrite && isReadOnlyRole($actorRole)) {
+  http_response_code(403);
+  exit('Forbidden.');
+}
+if ($isProjectWrite && $actorRole === 'director') {
+  $isProjectCreation = isset($_POST['add-project'])
+    && trim((string) ($_POST['m_projectId'] ?? '')) === '';
+  if (!$isProjectCreation
+    && !canEditProject($con, $requestedProjectId, $actorRole, $creatorId)) {
+    http_response_code(403);
+    exit('Forbidden.');
+  }
+}
 
 if (isset($_POST['post-project-comment'])) {
 
@@ -921,7 +935,11 @@ $newOrder = date('m-d-Y H:i:s');
 
 
 if (isset($_POST['add-project'])) {
-
+  if (!canCreateProject($actorRole)) {
+    http_response_code(403);
+    echo json_encode(['status' => 403]);
+    exit;
+  }
 
   $m_projectId =  mysqli_real_escape_string($con, $_POST['m_projectId']);
   $project_title =  mysqli_real_escape_string($con, $_POST['project_title']);
@@ -1068,7 +1086,6 @@ if (isset($_POST['add-project'])) {
 
   mysqli_close($con);
 }
-
 
 
 

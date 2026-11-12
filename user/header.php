@@ -1,6 +1,6 @@
 
 <link rel="stylesheet" href="../../links/bootstrap-5.3/css/bootstrap.min.css">
-<link rel="stylesheet" href="../../links/sidebar/style.css">
+<link rel="stylesheet" href="../../links/sidebar/style.css?v=<?= filemtime(__DIR__ . '/../links/sidebar/style.css') ?>">
 <link rel='stylesheet' href='../../links/icon/remixicon.css'>
 <link rel='stylesheet' href='../../links/dist/css/css-pro-layout.css'>
 <link rel='stylesheet' href='../../links/font/montserrat.css'>

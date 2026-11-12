@@ -280,7 +280,7 @@ if (isset($_GET['ticketID'])) {
 
 
             <?php
-            if (isManagementRole($user_role)) {
+            if (canManageAccounts($user_role)) {
             ?>
               <div class="btn-group">
                 <button type="button" class="btn btn-action" data-bs-toggle="dropdown" aria-expanded="false">
@@ -312,7 +312,7 @@ if (isset($_GET['ticketID'])) {
                 </ul>
               </div>
             <?php
-            } else {
+            } else if (!isReadOnlyRole($user_role)) {
             ?>
             <?php 
             if($ticket_status == 'Closed')
@@ -382,6 +382,7 @@ if (isset($_GET['ticketID'])) {
 
 
             <!-- Commenting -->
+            <?php if (!isReadOnlyRole($user_role)) { ?>
             <div class="d-flex gap-4" style="padding: 14px 32px; border-bottom: 1px solid rgba(0,0,0,0.1);">
               <div class="d-flex gap-3" style="width: 100%;">
                 <div>
@@ -419,6 +420,7 @@ if (isset($_GET['ticketID'])) {
 
             </div>
             <!-- Commenting -->
+            <?php } ?>
 
 
 
@@ -475,7 +477,7 @@ if (isset($_GET['ticketID'])) {
                           <span><b><?= $commenter_fname . " " . $commenter_lname ?><?php if (isManagementRole($users_role)) { ?> (admin) <?php } ?></b></span><span><?= $comment_date ?></span>
 
                           <?php
-                          if (isManagementRole($user_role)) {
+                          if (canManageAccounts($user_role)) {
                           ?>
                             <!-- Delete Button -->
                             <div class="btn-group dropstart" style="padding:0; position:absolute; top:0; right:12px">

@@ -11,8 +11,6 @@ if (!empty($_SESSION['logged_in'])) {
 
 $user_id = $_SESSION['user_id'];
 $user_role = normalizeUserRole((string) $_SESSION['role']);
-$can_manage_projects = isManagementRole($user_role);
-$can_manage_tasks = isManagementRole($user_role);
 
 function formatProjectFileSize($fileSize, $filePath)
 {
@@ -61,6 +59,13 @@ if (isset($_GET['project'])) {
         header("Location: list.php");
         exit;
     }
+    $can_manage_projects = isManagementRole($user_role)
+        && canEditProject($con, $project_id, $user_role, (int) $user_id);
+    $can_manage_tasks = $can_manage_projects;
+    $can_create_tasks = $can_manage_tasks
+        || ($user_role === 'director' && canAccessProject($con, $project_id, $user_role, (int) $user_id));
+    $can_drag_tasks = $can_manage_tasks
+        || ($user_role === 'head' && canAccessProject($con, $project_id, $user_role, (int) $user_id));
     $resultx = mysqli_query($con, "SELECT * FROM projects WHERE project_id = $project_id");
     if (mysqli_num_rows($resultx) > 0) {
         while ($rowx = $resultx->fetch_assoc()) {
@@ -858,7 +863,7 @@ if (isset($_GET['project'])) {
                     <div class="card-header d-flex" style="justify-content: space-between; padding-top:22px; padding-bottom:22px;">
                         <h6>Tasks</h6>
                         <?php
-                        if ($can_manage_tasks) {
+                        if ($can_create_tasks) {
                         ?>
                         <button style="padding:6px 12px" class="btn btn-add" data-bs-toggle="modal" data-bs-target="#addTaskM"><i class="ri-add-circle-fill"></i> Add Task</button>
                    <?php } ?>
@@ -1004,7 +1009,7 @@ if (isset($_GET['project'])) {
                 <div id="div-kanban" class="d-none row mt-4 card shadow-sm">
                     <div class="card-header d-flex" style="justify-content: space-between; padding-top:22px; padding-bottom:22px;">
                         <h6>Tasks Kanban</h6>
-                        <?php if ($can_manage_tasks) {
+                        <?php if ($can_create_tasks) {
 ?>
  <button style="padding:6px 12px" class="btn btn-add" data-bs-toggle="modal" data-bs-target="#addTaskM"><i class="ri-add-circle-fill"></i> Add Task</button>
                  
@@ -1055,7 +1060,7 @@ if (isset($_GET['project'])) {
                                             }
                                     ?>
 
-                                            <div class="card-kanban tasks previewTaskM" <?php if($can_manage_tasks){?> draggable="true" <?php } ?>  data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
+                                            <div class="card-kanban tasks previewTaskM" <?php if($can_drag_tasks){?> draggable="true" <?php } ?>  data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
 
                                                 <div class="d-flex gap-2">
                                                     <?php echo '<img src="data:' . $profiles_type . ';base64,' . base64_encode($profiles) . '" alt="">'; ?>
@@ -1105,7 +1110,7 @@ if (isset($_GET['project'])) {
                                             }
                                     ?>
 
-                                            <div class="card-kanban tasks previewTaskM" <?php if($can_manage_tasks){?> draggable="true" <?php } ?> data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
+                                            <div class="card-kanban tasks previewTaskM" <?php if($can_drag_tasks){?> draggable="true" <?php } ?> data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
 
                                                 <div class="d-flex gap-2">
                                                     <?php echo '<img src="data:' . $profiles_type . ';base64,' . base64_encode($profiles) . '" alt="">'; ?>
@@ -1148,7 +1153,7 @@ if (isset($_GET['project'])) {
                                             }
                                     ?>
 
-                                            <div class="card-kanban tasks previewTaskM" <?php if($can_manage_tasks){?> draggable="true" <?php } ?> data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
+                                            <div class="card-kanban tasks previewTaskM" <?php if($can_drag_tasks){?> draggable="true" <?php } ?> data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
 
                                                 <div class="d-flex gap-2">
                                                     <?php echo '<img src="data:' . $profiles_type . ';base64,' . base64_encode($profiles) . '" alt="">'; ?>
@@ -1192,7 +1197,7 @@ if (isset($_GET['project'])) {
                                             }
                                     ?>
 
-                                            <div class="card-kanban tasks previewTaskM" <?php if($can_manage_tasks){?> draggable="true" <?php } ?> data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
+                                            <div class="card-kanban tasks previewTaskM" <?php if($can_drag_tasks){?> draggable="true" <?php } ?> data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
 
                                                 <div class="d-flex gap-2">
                                                     <?php echo '<img src="data:' . $profiles_type . ';base64,' . base64_encode($profiles) . '" alt="">'; ?>
@@ -1234,7 +1239,7 @@ if (isset($_GET['project'])) {
                                             }
                                     ?>
 
-                                            <div class="card-kanban tasks previewTaskM" <?php if($can_manage_tasks){?> draggable="true" <?php } ?> data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
+                                            <div class="card-kanban tasks previewTaskM" <?php if($can_drag_tasks){?> draggable="true" <?php } ?> data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
 
                                                 <div class="d-flex gap-2">
                                                     <?php echo '<img src="data:' . $profiles_type . ';base64,' . base64_encode($profiles) . '" alt="">'; ?>

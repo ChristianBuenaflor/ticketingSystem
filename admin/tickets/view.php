@@ -271,7 +271,7 @@ if($project_id!=0)
             </div>
 
             <?php 
-            if(isManagementRole($userRole))
+            if(canManageAccounts($userRole))
             {
             ?>
 
@@ -360,7 +360,7 @@ if($project_id!=0)
                           <span><b><?= $commenter_fname . " " . $commenter_lname ?></b></span><span><?= $comment_date ?></span>
 
                           <?php
-                          if ($user_id == $commenter_user_id || isManagementRole($userRole)) {
+                          if (canManageAccounts($userRole)) {
                           ?>
                             <!-- Delete Button -->
                             <div class="btn-group dropstart" style="padding:0; position:absolute; top:0; right:12px">

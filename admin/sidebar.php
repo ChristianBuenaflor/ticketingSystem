@@ -24,14 +24,19 @@ function sidebarLinkIsCurrent($href)
 $usersMenuIsActive = sidebarLinkIsCurrent('../users/list.php');
 $settingsMenuIsActive = sidebarLinkIsCurrent('../settings/my-profile.php');
 
-$query = "SELECT * FROM users where user_id = $user_id";
+$query = "SELECT users.email, users.role, users_info.first_name, users_info.last_name
+          FROM users
+          LEFT JOIN users_info ON users_info.user_id = users.user_id
+          WHERE users.user_id = " . (int) $user_id;
                                             $result = mysqli_query($con, $query);
                                             if (mysqli_num_rows($result) > 0) {
                                                 while ($row = $result->fetch_assoc()) {
-                                                  $username = strtolower($row['email']);
-                                                  $userRoles = $row['role'];
+                                                  $username = strtolower((string) $row['email']);
+                                                  $userRoles = normalizeUserRole($row['role']);
+                                                  $accountName = trim((string) ($row['first_name'] ?? '') . ' ' . (string) ($row['last_name'] ?? ''));
                                                 }
                                               }
+$accountName = $accountName ?: 'Account name unavailable';
 
 ?>
 
@@ -41,7 +46,11 @@ $query = "SELECT * FROM users where user_id = $user_id";
           <div class="sidebar-header">
             <div class="pro-sidebar-logo">
                 <div><i class="ri-admin-line"></i></div>
-              <h5 style="line-height: 1em; margin:0; padding:0">Administrator<br><span style="line-height:1em;font-size:.6rem;"><?= $username ?></span></h5>
+              <h5 class="sidebar-account-copy">
+                <span class="sidebar-account-name"><?= htmlspecialchars($accountName, ENT_QUOTES, 'UTF-8') ?></span>
+                <span class="sidebar-account-email" title="<?= htmlspecialchars($username, ENT_QUOTES, 'UTF-8') ?>"><?= preg_replace('/(@)/', '$1<wbr>', htmlspecialchars($username, ENT_QUOTES, 'UTF-8')) ?></span>
+                <span class="sidebar-account-role"><?= htmlspecialchars(ucfirst($userRoles), ENT_QUOTES, 'UTF-8') ?></span>
+              </h5>
             </div>
           </div>
           <div class="sidebar-content">

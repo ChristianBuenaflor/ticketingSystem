@@ -14,6 +14,7 @@ if (!empty($_SESSION['logged_in'])) {
 
 
 $user_id = $_SESSION['user_id'];
+$userRole = normalizeUserRole((string) $_SESSION['role']);
 
 
 ?>
@@ -59,7 +60,9 @@ $user_id = $_SESSION['user_id'];
         <div class="row mt-4 card shadow-sm">
           <div class="card-header d-flex" style="justify-content: space-between;">
             <h6>Users</h6>
-            <button class="btn btn-add" data-bs-toggle="modal" data-bs-target="#addUserM"><i class="ri-add-circle-fill"></i> Add User</button>
+            <?php if (canManageAccounts($userRole)) { ?>
+              <button class="btn btn-add" data-bs-toggle="modal" data-bs-target="#addUserM"><i class="ri-add-circle-fill"></i> Add User</button>
+            <?php } ?>
           </div>
           <div class="card-body" style="position: relative;" id="user-results">
 
@@ -124,18 +127,29 @@ $user_id = $_SESSION['user_id'];
                         <td class="position-relative"><?= htmlspecialchars(ucfirst(normalizeUserRole($roles)), ENT_QUOTES, 'UTF-8') ?>
                         <?php 
                         ?>
+                        <?php if (canManageAccounts($userRole)) { ?>
                         <!-- Delete Button -->
                         <div class="btn-group dropstart" style="padding:0; position:absolute; top:20px; right:12px">
                             <button type="button" class="btn" style="padding:0; border:0" data-bs-toggle="dropdown" aria-expanded="false">
                               <i class="ri-more-2-line"></i>
                             </button>
                             <ul class="dropdown-menu mt-1" style="border-radius: 0; padding:0">
+                              <a href="#" class="updateUser"
+                                data-user-id="<?= (int) $users_id ?>"
+                                data-first-name="<?= htmlspecialchars($first_name, ENT_QUOTES, 'UTF-8') ?>"
+                                data-last-name="<?= htmlspecialchars($last_name, ENT_QUOTES, 'UTF-8') ?>"
+                                data-email="<?= htmlspecialchars($emails, ENT_QUOTES, 'UTF-8') ?>"
+                                data-phone="<?= htmlspecialchars($phone, ENT_QUOTES, 'UTF-8') ?>"
+                                data-role="<?= htmlspecialchars(normalizeUserRole($roles), ENT_QUOTES, 'UTF-8') ?>">
+                                <li style="font-size:.7rem; padding:6px 12px;" class="dropdown-item"><i style="font-weight: 1000; color:darkorange" class="ri-file-edit-line"></i> UPDATE USER</li>
+                              </a>
                               <a href="../delete.php?deleteID=<?= $users_id ?>&from=users">
                                 <li style="font-size:.7rem; padding:6px 12px;" class="dropdown-item"><i style="font-weight: 1000; color:red" class="ri-user-unfollow-fill"></i> DELETE USER</li>
                               </a>
                             </ul>
                           </div>
                           <!-- Delete Button -->
+                        <?php } ?>
                       </td>
                       </tr>
   
@@ -184,6 +198,7 @@ $user_id = $_SESSION['user_id'];
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <form id='add-users'>
+          <input type="hidden" name="user_id" id="m_userId">
           <div class="modal-body">
             <div class="row">
               <div class="col-3">
@@ -207,7 +222,7 @@ $user_id = $_SESSION['user_id'];
                 <label class='form-label'>Email Address</label>
               </div>
               <div class="col">
-                <input required name="email_address" id="emailAddress" autocomplete="off" placeholder="Email Address" class="form-inputs form-control form-control-sm focus-ring focus-ring-light" type="text">
+                <input required name="email_address" id="emailAddress" autocomplete="off" placeholder="Email Address" class="form-inputs form-control form-control-sm focus-ring focus-ring-light" type="email">
               </div>
             </div>
 
@@ -354,7 +369,8 @@ $user_id = $_SESSION['user_id'];
 
       // Get form data
       var formData = new FormData(this);
-      formData.append("add-user", true);
+      var isUpdate = $('#m_userId').val() !== '';
+      formData.append(isUpdate ? "update-user" : "add-user", true);
 
 
 
@@ -371,9 +387,16 @@ $user_id = $_SESSION['user_id'];
           var res = jQuery.parseJSON(response);
 
 
-          if (res.status == 100) {
+          if (res.status == 100 || res.status == 105 || res.status == 200) {
+            var wasUpdated = res.status == 200;
             $('#add-users')[0].reset();
             $('#added-ticket-id').text(res.id);
+            $('#liveToast .toast-header strong').text(wasUpdated ? 'UPDATED' : (res.status == 100 ? 'SUCCESS' : 'EMAIL NOT SENT'));
+            $('#liveToast .toast-body').text(wasUpdated
+              ? 'Updated successfully: ' + res.id
+              : (res.status == 100
+                ? 'Added successfully. User ID: ' + res.id
+                : 'User added (ID: ' + res.id + '), but the account email could not be sent. ' + res.email_error));
             $('#user_type').val('').prop('selected', true).trigger('change');
             $('#addUserM').modal('hide');
             $('#user-results').load("list.php #user-results", function() {
@@ -492,5 +515,31 @@ $user_id = $_SESSION['user_id'];
 </script>
 
 
+
+<script>
+  $(document).on('click', '.updateUser', function(event) {
+    event.preventDefault();
+    $('#add-users')[0].reset();
+    $('#m_userId').val($(this).data('user-id'));
+    $('#firstName').val($(this).data('first-name'));
+    $('#lastName').val($(this).data('last-name'));
+    $('#emailAddress').val($(this).data('email'));
+    $('#phone').val($(this).data('phone'));
+    $('#user_type').val($(this).data('role')).trigger('change');
+    $('#addUserMLabel').text('Update User');
+    $('#default-message').text('Update account details.');
+    $('#addUserBtn').html('<i class="ri-checkbox-circle-fill"></i> Save');
+    $('#addUserM').modal('show');
+  });
+
+  $('#addUserM').on('hidden.bs.modal', function() {
+    $('#add-users')[0].reset();
+    $('#m_userId').val('');
+    $('#user_type').val('').trigger('change');
+    $('#addUserMLabel').text('Add User');
+    $('#default-message').html('<i class="ri-refresh-line"></i> Auto generated password will send to email.');
+    $('#addUserBtn').html('<i class="ri-checkbox-circle-fill"></i> Add');
+  });
+</script>
 
 </html>

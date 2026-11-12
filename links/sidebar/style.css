@@ -394,6 +394,8 @@ a {
 .layout .sidebar .pro-sidebar-logo {
   display: flex;
   align-items: center;
+  width: 100%;
+  min-width: 0;
 }
 .layout .sidebar .pro-sidebar-logo > div {
   width: 30px;
@@ -419,6 +421,47 @@ a {
   transition: opacity 0.3s;
   opacity: 1;
   color: #ffffff;
+}
+.layout .sidebar .pro-sidebar-logo > h5.sidebar-account-copy {
+  flex: 1;
+  min-width: 0;
+  max-width: calc(100% - 45px);
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  line-height: 1.15;
+}
+.layout .sidebar .sidebar-account-copy > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layout .sidebar .sidebar-account-copy .sidebar-account-name {
+  color: #ffffff;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.layout .sidebar .sidebar-account-copy .sidebar-account-email {
+  margin-top: 3px;
+  color: #ffe4a3;
+  font-size: .6rem;
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.layout .sidebar .sidebar-account-copy .sidebar-account-role {
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f5ab2c;
+  color: #7d0711;
+  font-size: .55rem;
+  font-weight: 700;
+  line-height: 1.35;
 }
 .layout .sidebar .footer-box {
   display: flex;

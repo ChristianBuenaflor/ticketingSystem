@@ -51,6 +51,11 @@ if (empty($_SESSION['logged_in']) || (int) ($_SESSION['user_id'] ?? 0) < 1
 
 $authenticatedUserId = (int) $_SESSION['user_id'];
 $user_role = normalizeUserRole((string) $_SESSION['role']);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isReadOnlyRole($user_role)) {
+    http_response_code(403);
+    echo json_encode(['status' => 403, 'message' => 'Forbidden.']);
+    exit;
+}
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
