@@ -118,7 +118,8 @@ CREATE TABLE `projects` (
   `date_start` varchar(50) NOT NULL,
   `deadline` varchar(50) NOT NULL,
   `files` varchar(200) NOT NULL,
-  `status` varchar(50) NOT NULL
+  `status` varchar(50) NOT NULL,
+  `date_created` varchar(50) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --

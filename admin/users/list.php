@@ -359,17 +359,15 @@ $userRole = normalizeUserRole((string) $_SESSION['role']);
         toastBootstrap.show()
       }
 
+      var isUpdate = $('#m_userId').val() !== '';
       var btn = $('#addUserBtn');
-            btn.html('<i class="ri-loader-2-line"></i> Checking').attr('disabled', true);
-            setTimeout(function() {
-                btn.html('<i class="ri-checkbox-circle-fill"></i> Save').attr('disabled', false);
-            }, 1400);
-
-
+      if (btn.prop('disabled')) return;
+      var originalButtonHtml = btn.html();
+      btn.prop('disabled', true).attr('aria-busy', 'true')
+        .html('<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>' + (isUpdate ? 'Saving...' : 'Creating...'));
 
       // Get form data
       var formData = new FormData(this);
-      var isUpdate = $('#m_userId').val() !== '';
       formData.append(isUpdate ? "update-user" : "add-user", true);
 
 
@@ -460,6 +458,9 @@ $userRole = normalizeUserRole((string) $_SESSION['role']);
         error: function(xhr, status, error) {
           // Handle error
           alert('Error adding user: ' + error);
+        },
+        complete: function() {
+          btn.prop('disabled', false).removeAttr('aria-busy').html(originalButtonHtml);
         }
       });
     });

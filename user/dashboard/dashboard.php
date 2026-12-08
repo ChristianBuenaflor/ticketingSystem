@@ -155,18 +155,6 @@ $dashboardCounts = [
 
           <?php include(__DIR__ . '/../../includes/admin_dashboard_widgets.php'); ?>
         
-        
-
-
-
-
-
-
-
-
-
-
-
           <div class="row mt-4 card shadow-sm">
           <div class="card-header d-flex align-items-center" style="justify-content: space-between; padding: 20px 16px; background-color:<?= $isAdminDashboard ? '#fff' : '#a60212' ?>; color:<?= $isAdminDashboard ? '#092a2f' : '#fff' ?>; border-radius:0">
             <h6><?= $isAdminDashboard ? 'Project overview' : 'Your projects' ?></h6>

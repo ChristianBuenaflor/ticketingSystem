@@ -786,6 +786,20 @@ if (mysqli_num_rows($resultPf) > 0) {
         </div>
     </div>
 
+    <div class="modal fade" id="passwordChangedModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-labelledby="passwordChangedModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="passwordChangedModalLabel">Password changed</h2>
+                </div>
+                <div class="modal-body">Your password was updated. Sign in again with your new password.</div>
+                <div class="modal-footer">
+                    <a class="btn btn-primary" href="../logout.php">Sign in again</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
 
 
 
@@ -1007,6 +1021,11 @@ if (mysqli_num_rows($resultPf) > 0) {
                         $('#password').val('');
                         $('#retype-password').val('');
 
+                        if (res.password_changed) {
+                            bootstrap.Modal.getOrCreateInstance(document.getElementById('passwordChangedModal')).show();
+                            return;
+                        }
+
                         setTimeout(showToast, 100);
                         $('.refresh-my-profile').load("my-profile.php .refresh-my-profile", function() {
                             $('#updateProfile').click(function() {
@@ -1089,8 +1108,7 @@ if (mysqli_num_rows($resultPf) > 0) {
                     }
                 },
                 error: function(xhr, status, error) {
-                    // Handle error
-                    alert('Error saving ticket: ' + error);
+                    alert('Error saving profile: ' + error);
                 }
             });
         });

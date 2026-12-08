@@ -77,8 +77,6 @@ function renderPageBreadcrumbs($portal)
         $breadcrumbs[] = ['label' => 'Settings', 'href' => null];
     } elseif (strpos($relativePath, 'evaluations/') === 0) {
         $breadcrumbs[] = ['label' => 'Evaluations', 'href' => null];
-    } else {
-        return;
     }
 
     $items = json_encode($breadcrumbs, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
@@ -88,39 +86,124 @@ function renderPageBreadcrumbs($portal)
         var items = <?= $items ?>;
         var insertBreadcrumb = function() {
           var main = document.querySelector('main.content');
-          if (!main || main.querySelector('.page-breadcrumb')) {
-            return;
+          var header = main && main.querySelector('.page-global-header');
+          if (main && !main.querySelector('.page-breadcrumb')) {
+            header = document.createElement('div');
+            header.className = 'page-global-header';
+            var nav = document.createElement('nav');
+            nav.className = 'page-breadcrumb';
+            nav.setAttribute('aria-label', 'Breadcrumb');
+            var list = document.createElement('ol');
+
+            items.forEach(function(item, index) {
+              var entry = document.createElement('li');
+              var isCurrent = index === items.length - 1;
+              var label = document.createElement(item.href && !isCurrent ? 'a' : 'span');
+              label.textContent = item.label;
+              if (item.href && !isCurrent) {
+                label.href = item.href;
+              } else if (isCurrent) {
+                label.setAttribute('aria-current', 'page');
+              }
+              entry.appendChild(label);
+
+              if (index > 0) {
+                var separator = document.createElement('span');
+                separator.className = 'breadcrumb-separator';
+                separator.setAttribute('aria-hidden', 'true');
+                separator.textContent = '/';
+                entry.insertBefore(separator, label);
+              }
+              list.appendChild(entry);
+            });
+
+            nav.appendChild(list);
+            header.appendChild(nav);
+            main.insertBefore(header, main.firstChild);
           }
 
-          var nav = document.createElement('nav');
-          nav.className = 'page-breadcrumb';
-          nav.setAttribute('aria-label', 'Breadcrumb');
-          var list = document.createElement('ol');
+          var notification = document.createElement('div');
+          notification.className = 'dropdown dashboard-notification page-header-notifications';
+          notification.id = 'dashboardNotifications';
+          notification.dataset.endpoint = '../../includes/dashboard_notifications.php';
+          notification.dataset.projectUrl = '../projects/view.php?project=';
+          notification.dataset.userId = '<?= (int) ($_SESSION['user_id'] ?? 0) ?>';
 
-          items.forEach(function(item, index) {
-            var entry = document.createElement('li');
-            var isCurrent = index === items.length - 1;
-            var label = document.createElement(item.href && !isCurrent ? 'a' : 'span');
-            label.textContent = item.label;
-            if (item.href && !isCurrent) {
-              label.href = item.href;
-            } else if (isCurrent) {
-              label.setAttribute('aria-current', 'page');
-            }
-            entry.appendChild(label);
+          var notificationButton = document.createElement('button');
+          notificationButton.className = 'dashboard-notification-button';
+          notificationButton.id = 'dashboardNotificationsButton';
+          notificationButton.type = 'button';
+          notificationButton.setAttribute('data-bs-toggle', 'dropdown');
+          notificationButton.setAttribute('aria-expanded', 'false');
+          notificationButton.setAttribute('aria-label', 'Notifications');
+          var notificationIcon = document.createElement('i');
+          notificationIcon.className = 'ri-notification-3-line';
+          notificationIcon.setAttribute('aria-hidden', 'true');
+          var notificationCount = document.createElement('span');
+          notificationCount.className = 'dashboard-notification-count';
+          notificationCount.id = 'dashboardNotificationCount';
+          notificationCount.hidden = true;
+          notificationButton.append(notificationIcon, notificationCount);
+          notification.appendChild(notificationButton);
 
-            if (index > 0) {
-              var separator = document.createElement('span');
-              separator.className = 'breadcrumb-separator';
-              separator.setAttribute('aria-hidden', 'true');
-              separator.textContent = '/';
-              entry.insertBefore(separator, label);
-            }
-            list.appendChild(entry);
-          });
+          var menu = document.createElement('div');
+          menu.className = 'dropdown-menu dropdown-menu-end dashboard-notification-menu';
+          menu.setAttribute('aria-labelledby', 'dashboardNotificationsButton');
+          var heading = document.createElement('h2');
+          heading.className = 'dashboard-notification-heading';
+          heading.textContent = 'Recent activity';
+          var activityList = document.createElement('div');
+          activityList.className = 'dashboard-notification-list';
+          activityList.id = 'dashboardNotificationList';
+          activityList.setAttribute('role', 'region');
+          activityList.setAttribute('aria-label', 'Recent task and project activity');
+          var loading = document.createElement('p');
+          loading.className = 'dashboard-notification-empty';
+          loading.textContent = 'Loading recent activity...';
+          activityList.appendChild(loading);
+          menu.append(heading, activityList);
+          notification.appendChild(menu);
+          if (header) {
+            header.appendChild(notification);
+          } else {
+            notification.hidden = true;
+            document.body.appendChild(notification);
+          }
 
-          nav.appendChild(list);
-          main.insertBefore(nav, main.firstChild);
+          var toast = document.createElement('div');
+          toast.className = 'dashboard-notification-toast';
+          toast.id = 'dashboardActivityToast';
+          toast.setAttribute('role', 'status');
+          toast.setAttribute('aria-live', 'polite');
+          toast.setAttribute('aria-atomic', 'true');
+          toast.hidden = true;
+          var toastIcon = document.createElement('i');
+          toastIcon.className = 'ri-notification-3-line';
+          toastIcon.setAttribute('aria-hidden', 'true');
+          var toastCopy = document.createElement('div');
+          toastCopy.className = 'dashboard-notification-toast-copy';
+          var toastHeading = document.createElement('strong');
+          toastHeading.id = 'dashboardActivityToastHeading';
+          toastHeading.textContent = 'New activity';
+          var toastMessage = document.createElement('span');
+          toastMessage.id = 'dashboardActivityToastMessage';
+          toastCopy.append(toastHeading, toastMessage);
+          var toastDismiss = document.createElement('button');
+          toastDismiss.type = 'button';
+          toastDismiss.className = 'dashboard-notification-toast-dismiss';
+          toastDismiss.id = 'dashboardActivityToastDismiss';
+          toastDismiss.setAttribute('aria-label', 'Dismiss notification');
+          var dismissIcon = document.createElement('i');
+          dismissIcon.className = 'ri-close-line';
+          dismissIcon.setAttribute('aria-hidden', 'true');
+          toastDismiss.appendChild(dismissIcon);
+          toast.append(toastIcon, toastCopy, toastDismiss);
+          document.body.appendChild(toast);
+
+          var notificationScript = document.createElement('script');
+          notificationScript.src = '../../links/dashboard-notifications.js';
+          notificationScript.async = true;
+          document.body.appendChild(notificationScript);
         };
 
         if (document.readyState === 'loading') {

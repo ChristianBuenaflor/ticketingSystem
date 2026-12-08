@@ -2,6 +2,7 @@
 session_start();
 
 include("../../includes/connections.php");
+require_once __DIR__ . '/../../includes/task_activity.php';
 
 $user_role = $_SESSION['role'] ?? '';
 $user_role = normalizeUserRole((string) $user_role);
@@ -54,17 +55,38 @@ if ($requestedProjectId > 0
   http_response_code(403);
   exit('Forbidden.');
 }
-$isProjectWrite = $_SERVER['REQUEST_METHOD'] === 'POST' || isset($_GET['deletetaskid']);
-if ($isProjectWrite && isReadOnlyRole($user_role)) {
+$isShareMutation = isset($_POST['share-project']) || isset($_POST['unshare-project']);
+$projectMutationActions = ['share-project', 'unshare-project', 'post-project-comment', 'add-files', 'post-task-comment', 'previewDeleteTaskF', 'add-task', 'add-project'];
+$activeProjectMutationCount = count(array_intersect(array_keys($_POST), $projectMutationActions));
+$isHeadProjectMutation = isReadOnlyRole($user_role) && $activeProjectMutationCount === 1;
+$isTaskCreationRequest = isset($_POST['add-task'])
+  && (int) ($_POST['m_taskId'] ?? 0) === 0
+  && canCreateTask($user_role);
+$isProjectCreationRequest = isset($_POST['add-project'])
+  && trim((string) ($_POST['m_projectId'] ?? '')) === '';
+$isOwnedProjectUpdateRequest = isset($_POST['add-project'])
+  && trim((string) ($_POST['m_projectId'] ?? '')) !== ''
+  && canManageProject($con, $requestedProjectId, $user_role, $user_id);
+$isReadOnlyMixedWrite = $_SERVER['REQUEST_METHOD'] === 'POST'
+  && isReadOnlyRole($user_role) && $activeProjectMutationCount > 1;
+$isReadOnlyShareWrite = $_SERVER['REQUEST_METHOD'] === 'POST'
+  && isReadOnlyRole($user_role) && $isShareMutation && !$isHeadProjectMutation;
+if ($isReadOnlyMixedWrite || $isReadOnlyShareWrite) {
+  http_response_code(403);
+  exit('Forbidden.');
+}
+$isProjectWrite = ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isShareMutation)
+  || isset($_GET['deletetaskid']);
+if ($isProjectWrite && isReadOnlyRole($user_role)
+  && !$isTaskCreationRequest
+  && !($isHeadProjectMutation && ($isProjectCreationRequest || $isOwnedProjectUpdateRequest))) {
   http_response_code(403);
   exit('Forbidden.');
 }
 if ($isProjectWrite && $user_role === 'director') {
-  $isProjectCreation = isset($_POST['add-project'])
-    && trim((string) ($_POST['m_projectId'] ?? '')) === '';
   $isTaskCreation = isset($_POST['add-task'])
     && (int) ($_POST['m_taskId'] ?? 0) === 0;
-  if (!$isProjectCreation && !$isTaskCreation
+  if (!$isProjectCreationRequest && !$isTaskCreation
     && !canEditProject($con, $requestedProjectId, $user_role, $user_id)) {
     http_response_code(403);
     exit('Forbidden.');
@@ -72,11 +94,6 @@ if ($isProjectWrite && $user_role === 'director') {
 }
 
 if (isset($_GET['shareusers']) || isset($_POST['share-project']) || isset($_POST['unshare-project'])) {
-  if (!isManagementRole($user_role)) {
-    http_response_code(403);
-    echo json_encode(['status' => 403, 'message' => 'Forbidden.']);
-    exit;
-  }
   $project_id = (int) ($_GET['shareusers'] ?? $_POST['project_id'] ?? 0);
   if (!canAccessProject($con, $project_id, $user_role, $user_id)) {
     http_response_code(404);
@@ -84,6 +101,8 @@ if (isset($_GET['shareusers']) || isset($_POST['share-project']) || isset($_POST
     exit;
   }
   if (isset($_POST['share-project'])) {
+    $newlySharedUserIds = [];
+    $shareNotificationError = null;
     $share_user_ids = $_POST['share_user_ids'] ?? [$_POST['share_user_id'] ?? 0];
     if (!is_array($share_user_ids) || !$share_user_ids) {
       http_response_code(400);
@@ -141,6 +160,9 @@ if (isset($_GET['shareusers']) || isset($_POST['share-project']) || isset($_POST
         echo json_encode(['status' => 500, 'message' => 'Unable to share this project.']);
         exit;
       }
+      if (mysqli_stmt_affected_rows($stmt) > 0) {
+        $newlySharedUserIds[] = $share_user_id;
+      }
     }
     mysqli_stmt_close($stmt);
     if (!mysqli_commit($con)) {
@@ -148,6 +170,18 @@ if (isset($_GET['shareusers']) || isset($_POST['share-project']) || isset($_POST
       http_response_code(500);
       echo json_encode(['status' => 500, 'message' => 'Unable to share this project.']);
       exit;
+    }
+    if ($newlySharedUserIds) {
+      require_once __DIR__ . '/../../includes/project_share_notifications.php';
+      $shareNotificationError = sendProjectShareNotification(
+        $con,
+        $project_id,
+        $user_id,
+        $newlySharedUserIds
+      );
+      if ($shareNotificationError !== null) {
+        error_log($shareNotificationError);
+      }
     }
   }
 
@@ -306,7 +340,14 @@ if (isset($_GET['shareusers']) || isset($_POST['share-project']) || isset($_POST
     ];
   }
 
-  echo json_encode(['status' => 200, 'users' => $users, 'shared' => $shared]);
+  $response = ['status' => 200, 'users' => $users, 'shared' => $shared];
+  if (isset($_POST['share-project'])) {
+    $response['share_notification_sent'] = $newlySharedUserIds
+      ? $shareNotificationError === null
+      : null;
+    $response['share_notification_message'] = $shareNotificationError;
+  }
+  echo json_encode($response);
   exit;
 }
 
@@ -369,8 +410,8 @@ if (isset($_POST['post-project-comment'])) {
     $query = "INSERT INTO project_comments (project_id, user_id, description, files, date_stamp) 
               VALUES ('$project_id', '$comment_user_id', '$comment_textarea', '$fileIdsString', '$date_stamp')";
   } else {
-    $query = "INSERT INTO project_comments (project_id, user_id, description, date_stamp) 
-              VALUES ('$project_id', '$comment_user_id', '$comment_textarea', '$date_stamp')";
+    $query = "INSERT INTO project_comments (project_id, user_id, description, files, date_stamp)
+              VALUES ('$project_id', '$comment_user_id', '$comment_textarea', '', '$date_stamp')";
   }
 
   $result = mysqli_query($con, $query);
@@ -569,11 +610,11 @@ if (isset($_POST['post-task-comment'])) {
 
   if (!empty($uploadedFiles)) {
     $fileIdsString = implode(',', $uploadedFiles);
-    $query = "INSERT INTO task_comments (task_id, user_id, description, files, date_stamp) 
+    $query = "INSERT INTO task_comments (task_id, user_id, description, files, date_stamp)
               VALUES ('$comment_task_id', '$comment_user_id', '$comment_textarea', '$fileIdsString', '$date_stamp')";
   } else {
-    $query = "INSERT INTO task_comments (task_id, user_id, description, date_stamp) 
-              VALUES ('$comment_task_id', '$comment_user_id', '$comment_textarea', '$date_stamp')";
+    $query = "INSERT INTO task_comments (task_id, user_id, description, files, date_stamp)
+              VALUES ('$comment_task_id', '$comment_user_id', '$comment_textarea', '', '$date_stamp')";
   }
 
   $result = mysqli_query($con, $query);
@@ -1075,18 +1116,50 @@ if (isset($_POST['previewDeleteTaskF'])) {
 
 
 if (isset($_POST['add-task'])) {
-  if (!isManagementRole($user_role)) {
+  $m_taskId = (int) ($_POST['m_taskId'] ?? 0);
+  if (!canCreateTask($user_role)) {
+    http_response_code(403);
+    echo json_encode(['status' => 403]);
+    exit;
+  }
+  if ($user_role === 'clerk' && $m_taskId > 0) {
     http_response_code(403);
     echo json_encode(['status' => 403]);
     exit;
   }
   $users_id = (int) $user_id;
   $project_id = (int) ($_POST['project_id'] ?? 0);
-  $m_taskId = (int) ($_POST['m_taskId'] ?? 0);
   if (!canAccessProject($con, $project_id, $user_role, $user_id)) {
     http_response_code(403);
     echo json_encode(['status' => 403]);
     exit;
+  }
+  if ($m_taskId === 0) {
+    $projectStatusStmt = $con->prepare('SELECT status FROM projects WHERE project_id = ?');
+    if (!$projectStatusStmt) {
+      http_response_code(500);
+      echo json_encode(['status' => 500, 'message' => 'Unable to verify project status.']);
+      exit;
+    }
+    $projectStatusStmt->bind_param('i', $project_id);
+    if (!$projectStatusStmt->execute()) {
+      $projectStatusStmt->close();
+      http_response_code(500);
+      echo json_encode(['status' => 500, 'message' => 'Unable to verify project status.']);
+      exit;
+    }
+    $project = $projectStatusStmt->get_result()->fetch_assoc();
+    $projectStatusStmt->close();
+    if (!$project) {
+      http_response_code(404);
+      echo json_encode(['status' => 404, 'message' => 'Project not found.']);
+      exit;
+    }
+    if (strtolower(trim((string) $project['status'])) === 'closed') {
+      http_response_code(403);
+      echo json_encode(['status' => 403, 'message' => 'Cannot create tasks in a closed project.']);
+      exit;
+    }
   }
   if ($m_taskId > 0) {
     $task_access_sql = "SELECT task_id FROM projects_task
@@ -1108,7 +1181,12 @@ if (isset($_POST['add-task'])) {
   $start_date = mysqli_real_escape_string($con, $_POST['start_date'] ?? '');
   $deadline = mysqli_real_escape_string($con, $_POST['deadline'] ?? '');
   $task_status = mysqli_real_escape_string($con, $_POST['task_status'] ?? 'To do');
-  if (!in_array($task_status, ['To do', 'In progress', 'For Checking', 'Completed', 'Cancelled'], true)) {
+  if (!in_array($user_role, ['admin', 'director'], true) && $task_status !== 'To do') {
+    http_response_code(403);
+    echo json_encode(['status' => 403]);
+    exit;
+  }
+  if (!in_array($task_status, ['To do', 'In progress', 'On hold', 'For Checking', 'Completed', 'Cancelled'], true)) {
     http_response_code(400);
     echo json_encode(['status' => 400, 'message' => 'Invalid task status.']);
     exit;
@@ -1168,18 +1246,17 @@ if (isset($_POST['add-task'])) {
 
 
 
-    $old_task = mysqli_query($con, "SELECT status, files FROM projects_task WHERE task_id = $m_taskId AND project_id = $project_id");
+    $old_task = mysqli_query(
+      $con,
+      "SELECT status, files, task_title, description, start_date, deadline
+       FROM projects_task WHERE task_id = $m_taskId AND project_id = $project_id"
+    );
     $old_task_data = mysqli_fetch_assoc($old_task);
     $old_status = $old_task_data['status'] ?? '';
-    if ($task_status !== $old_status) {
-      $description = 'Moved this card to ' . $task_status;
-      date_default_timezone_set('Asia/Manila');
-      $date_stamp = date("m/d/Y h:i a");
-      $queryCom = "INSERT INTO task_comments (task_id, user_id, description, date_stamp)
-        VALUES ('$m_taskId', '$user_id', '$description', '$date_stamp')";
-      mysqli_query($con, $queryCom);
-    }
-
+    $detailsChanged = $task_title !== mysqli_real_escape_string($con, (string) ($old_task_data['task_title'] ?? ''))
+      || $task_description !== mysqli_real_escape_string($con, (string) ($old_task_data['description'] ?? ''))
+      || $start_date !== mysqli_real_escape_string($con, (string) ($old_task_data['start_date'] ?? ''))
+      || $deadline !== mysqli_real_escape_string($con, (string) ($old_task_data['deadline'] ?? ''));
     $file_update = '';
     if ($uploadedFileIds) {
       $existingFileIds = array_filter(array_map('intval', explode(',', $old_task_data['files'] ?? '')));
@@ -1191,12 +1268,38 @@ if (isset($_POST['add-task'])) {
       WHERE task_id = '$m_taskId' AND project_id = '$project_id'";
     $result = mysqli_query($con, $sql);
 
-
     if ($result) {
+      $activityLogged = true;
+      if ($task_status !== $old_status) {
+        $description = 'Moved this card to ' . $task_status;
+        $date_stamp = date('m/d/Y h:i a');
+        $activityStmt = mysqli_prepare(
+          $con,
+          "INSERT INTO task_comments (task_id, user_id, description, files, date_stamp) VALUES (?, ?, ?, '', ?)"
+        );
+        if (!$activityStmt) {
+          $activityLogged = false;
+        } else {
+          mysqli_stmt_bind_param($activityStmt, 'iiss', $m_taskId, $user_id, $description, $date_stamp);
+          $activityLogged = mysqli_stmt_execute($activityStmt);
+          mysqli_stmt_close($activityStmt);
+        }
+        if (!$activityLogged) {
+          error_log('Unable to record task status activity: ' . mysqli_error($con));
+        }
 
-
+      }
+      if ($detailsChanged) {
+        $activityLogged = recordTaskActivity($con, (int) $m_taskId, $user_id, 'Updated task details', date('m/d/Y h:i a'))
+          && $activityLogged;
+      }
+      if ($uploadedFileIds) {
+        $activityLogged = recordTaskActivity($con, (int) $m_taskId, $user_id, 'Added files to this task', date('m/d/Y h:i a'))
+          && $activityLogged;
+      }
       $res = [
         'status' => 100,
+        'activity_logged' => $activityLogged,
       ];
       echo json_encode($res);
       return;
@@ -1234,10 +1337,15 @@ if (isset($_POST['add-task'])) {
 
 
       $last_id = $con->insert_id;
-
+      $activityLogged = recordTaskActivity($con, (int) $last_id, $user_id, 'Created this task', $createdDate);
+      require_once __DIR__ . '/../../includes/task_creation_notifications.php';
+      $taskNotificationError = sendTaskCreationNotification($con, (int) $last_id, $project_id, $user_id);
 
       $res = [
         'status' => 100,
+        'activity_logged' => $activityLogged,
+        'task_notification_sent' => $taskNotificationError === null,
+        'message' => $taskNotificationError,
       ];
       echo json_encode($res);
       return;
@@ -1393,13 +1501,14 @@ if (isset($_POST['add-project'])) {
 
 
 
+    $projectCreatedAt = (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('m/d/Y h:i a');
     if (!empty($uploadedFiles)) {
       $fileIdsString = implode(',', $uploadedFiles);
-      $query = "INSERT INTO projects (created_by, project_title, project_description, date_start, deadline, files, status)
-    VALUES ($user_id, '$project_title', '$project_description', '$start_date', '$deadline', '$fileIdsString', '$project_status')";
+      $query = "INSERT INTO projects (created_by, project_title, project_description, date_start, deadline, files, status, date_created)
+    VALUES ($user_id, '$project_title', '$project_description', '$start_date', '$deadline', '$fileIdsString', '$project_status', '$projectCreatedAt')";
     } else {
-      $query = "INSERT INTO projects (created_by, project_title, project_description, date_start, deadline, status)
-  VALUES ($user_id, '$project_title', '$project_description', '$start_date', '$deadline', '$project_status')";
+      $query = "INSERT INTO projects (created_by, project_title, project_description, date_start, deadline, status, date_created)
+  VALUES ($user_id, '$project_title', '$project_description', '$start_date', '$deadline', '$project_status', '$projectCreatedAt')";
     }
 
 

@@ -7,7 +7,9 @@ $id = (int) $_GET['deleteID'];
 $from = $_GET['from'] ?? '';
 $session_role = $_SESSION['role'] ?? '';
 if (empty($_SESSION['logged_in']) || !isManagementRole((string) $session_role)
-  || isReadOnlyRole((string) $session_role)) {
+  || (isReadOnlyRole((string) $session_role)
+    && ($from !== 'projects'
+      || !canManageProject($con, $id, (string) $session_role, (int) ($_SESSION['user_id'] ?? 0))))) {
   http_response_code(403);
   exit('Forbidden');
 }
@@ -117,7 +119,7 @@ if($from == 'projects'){
     http_response_code(403);
     exit('Forbidden');
   }
-  if (!canEditProject($con, $id, (string) $session_role, (int) $_SESSION['user_id'])) {
+  if (!canManageProject($con, $id, (string) $session_role, (int) $_SESSION['user_id'])) {
     http_response_code(403);
     exit('Forbidden');
   }

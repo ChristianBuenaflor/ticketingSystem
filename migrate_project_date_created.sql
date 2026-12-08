@@ -1,0 +1,2 @@
+ALTER TABLE projects
+ADD COLUMN date_created VARCHAR(50) DEFAULT NULL AFTER status;

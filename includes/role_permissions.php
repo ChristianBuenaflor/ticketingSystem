@@ -12,9 +12,32 @@ function canManageAccounts(string $role): bool
     return in_array($role, ['admin', 'director'], true);
 }
 
+function canMoveTaskStatus(string $role, string $currentStatus, string $newStatus): bool
+{
+    $role = normalizeUserRole($role);
+    $validStatuses = ['To do', 'In progress', 'On hold', 'For Checking', 'Completed', 'Cancelled'];
+
+    if (!in_array($newStatus, $validStatuses, true)) {
+        return false;
+    }
+
+    if ($role === 'clerk') {
+        $clerkStatuses = ['To do', 'In progress', 'On hold', 'For Checking'];
+        return in_array($currentStatus, $clerkStatuses, true)
+            && in_array($newStatus, $clerkStatuses, true);
+    }
+
+    return isManagementRole($role);
+}
+
 function canCreateProject(string $role): bool
 {
-    return canManageAccounts($role);
+    return isManagementRole($role);
+}
+
+function canCreateTask(string $role): bool
+{
+    return in_array(normalizeUserRole($role), ['admin', 'director', 'head', 'clerk'], true);
 }
 
 function isReadOnlyRole(string $role): bool
@@ -47,6 +70,29 @@ function canEditProject(mysqli $connection, int $projectId, string $role, int $u
     }
 
     return canAccessProject($connection, $projectId, $role, $userId);
+}
+
+function canManageProject(mysqli $connection, int $projectId, string $role, int $userId): bool
+{
+    $role = normalizeUserRole($role);
+    if (!isManagementRole($role) || $projectId < 1 || ($role !== 'admin' && $userId < 1)) {
+        return false;
+    }
+
+    $stmt = $connection->prepare('SELECT created_by FROM projects WHERE project_id = ?');
+    if (!$stmt) {
+        return false;
+    }
+
+    $stmt->bind_param('i', $projectId);
+    if (!$stmt->execute()) {
+        $stmt->close();
+        return false;
+    }
+
+    $project = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $project && ($role === 'admin' || (int) $project['created_by'] === $userId);
 }
 
 function canAccessTicket(array $ticket, string $role, int $userId): bool

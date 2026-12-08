@@ -7,7 +7,9 @@ if (empty($_SESSION['logged_in']) || (int) ($_SESSION['user_id'] ?? 0) < 1
   http_response_code(401);
   exit('Authentication required.');
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isReadOnlyRole((string) $_SESSION['role'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST'
+    && isReadOnlyRole((string) $_SESSION['role'])
+    && !isset($_POST['update-my-profile'])) {
   http_response_code(403);
   exit('Forbidden.');
 }
@@ -48,8 +50,9 @@ if (isset($_POST['update-my-profile'])) {
 
 
 
-  $password =  mysqli_real_escape_string($con, $_POST['password']);
-  $retype_password =  mysqli_real_escape_string($con, $_POST['retype_password']);
+  $password = (string) ($_POST['password'] ?? '');
+  $retype_password = (string) ($_POST['retype_password'] ?? '');
+  $passwordChanged = false;
 
 
   $email =  mysqli_real_escape_string($con, $_POST['email']);
@@ -233,10 +236,7 @@ if (isset($_POST['update-my-profile'])) {
 
 
     if ($password == $retype_password) {
-
-      $password = password_hash($password, PASSWORD_DEFAULT);
-      $passQuery = "UPDATE users set password = '$password' where user_id = '$user_id'";
-      $passResult = mysqli_query($con, $passQuery);
+      $passwordChanged = true;
     } else {
       $res = [
         'status' => 104,
@@ -279,14 +279,34 @@ if (isset($_POST['update-my-profile'])) {
     pinterest = '$pinterest', instagram = '$instagram',  github = '$github',  tumbir = '$tumbir',
     last_updated = '$last_updated' where user_id = '$user_id'";
   $upResult = mysqli_query($con, $upQuery);
+  if (!$upResult) {
+    http_response_code(500);
+    echo json_encode(['message' => 'Unable to save profile information.']);
+    return;
+  }
 
-
-
-  // general info 
-
+  if ($passwordChanged) {
+    $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+    $passwordStmt = $con->prepare('UPDATE users SET password = ? WHERE user_id = ?');
+    if (!$passwordStmt) {
+      http_response_code(500);
+      echo json_encode(['message' => 'Unable to update password.']);
+      return;
+    }
+    $passwordStmt->bind_param('si', $hashedPassword, $user_id);
+    if (!$passwordStmt->execute()) {
+      http_response_code(500);
+      echo json_encode(['message' => 'Unable to update password.']);
+      $passwordStmt->close();
+      return;
+    }
+    $passwordStmt->close();
+    session_destroy();
+  }
 
   $res = [
     'status' => 100,
+    'password_changed' => $passwordChanged,
   ];
   echo json_encode($res);
   return;

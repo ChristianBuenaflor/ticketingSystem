@@ -6,14 +6,21 @@ if (empty($_SESSION['logged_in']) || !isManagementRole((string) ($_SESSION['role
   http_response_code(403);
   exit('Forbidden');
 }
-if (isReadOnlyRole((string) $_SESSION['role'])) {
+if (isReadOnlyRole((string) $_SESSION['role'])
+  && (($_GET['from'] ?? '') !== 'projects'
+    || !canManageProject(
+      $con,
+      (int) ($_GET['deleteID'] ?? 0),
+      (string) $_SESSION['role'],
+      (int) ($_SESSION['user_id'] ?? 0)
+    ))) {
   http_response_code(403);
   exit('Forbidden');
 }
 
 if (isset($_GET['deleteID'])) {
-  $id = $_GET['deleteID'];
-$from = $_GET['from'];
+$id = (int) $_GET['deleteID'];
+$from = $_GET['from'] ?? '';
 if(!empty($_GET['urlID'])){
     $url = $_GET['urlID'];
 }
@@ -96,7 +103,7 @@ $result = mysqli_query($con, $sql);
 
 if($from == 'projects'){
 
-  if (!canEditProject($con, (int) $id, (string) $_SESSION['role'], (int) $_SESSION['user_id'])) {
+  if (!canManageProject($con, (int) $id, (string) $_SESSION['role'], (int) $_SESSION['user_id'])) {
     http_response_code(403);
     exit('Forbidden');
   }

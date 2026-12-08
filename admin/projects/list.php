@@ -113,6 +113,7 @@ $userRole = normalizeUserRole((string) $_SESSION['role']);
                   <th>Start date</th>
                   <th>Deadline</th>
                   <th>Progress</th>
+                  <th>Created by</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -123,7 +124,16 @@ $userRole = normalizeUserRole((string) $_SESSION['role']);
                     throw new RuntimeException('Unable to load visible projects.');
                 }
                 $projectIdList = $visibleProjectIds ? implode(',', $visibleProjectIds) : '0';
-                $result = mysqli_query($con, "SELECT * FROM projects WHERE project_id IN ($projectIdList)");
+                $result = mysqli_query(
+                  $con,
+                  "SELECT projects.*,
+                          COALESCE(NULLIF(TRIM(CONCAT_WS(' ', users_info.first_name, users_info.last_name)), ''),
+                                   users.email, 'Unknown') AS creator_name
+                   FROM projects
+                   LEFT JOIN users ON users.user_id = projects.created_by
+                   LEFT JOIN users_info ON users_info.user_id = projects.created_by
+                   WHERE projects.project_id IN ($projectIdList)"
+                );
                 if (!$result) {
                     throw new RuntimeException('Unable to load visible projects.');
                 }
@@ -175,9 +185,10 @@ $userRole = normalizeUserRole((string) $_SESSION['role']);
                           <div class="progress-bar" style="width: <?=  number_format($avarageProgress, 0) . "%" ?>; background-color:rgb(140, 136, 102)"></div>
                         </div>
                       </td>
+                      <td class="td<?= $project_id ?>"><?= htmlspecialchars($row['creator_name'], ENT_QUOTES, 'UTF-8') ?></td>
                       <td style="width: 100px;" class="position-relative td<?= $project_id ?>"><?= $status ?>
 
-                        <?php if ($userRole === 'admin' || ($userRole === 'director' && (int) $row['created_by'] === (int) $user_id)) { ?>
+                        <?php if (canManageProject($con, (int) $project_id, $userRole, (int) $user_id)) { ?>
                         <!-- Delete Button -->
                         <div class="btn-group dropstart" style="padding:0; position:absolute; top:4px; right:12px">
                           <button type="button" class="btn" style="padding:0; border:0" data-bs-toggle="dropdown" aria-expanded="false">
@@ -531,10 +542,11 @@ $userRole = normalizeUserRole((string) $_SESSION['role']);
 
 
       var btn = $('#addProjectBtn');
-      btn.html('<i class="ri-loader-2-line"></i> Loading').attr('disabled', true);
-      setTimeout(function() {
-        btn.html('<i class="ri-checkbox-circle-fill"></i> Save').attr('disabled', false);
-      }, 1000);
+      if (btn.prop('disabled')) return;
+      var originalButtonHtml = btn.html();
+      var loadingText = $('#m_projectId').val() ? 'Saving...' : 'Creating...';
+      btn.prop('disabled', true).attr('aria-busy', 'true')
+        .html('<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>' + loadingText);
 
 
 
@@ -615,8 +627,10 @@ $userRole = normalizeUserRole((string) $_SESSION['role']);
           }
         },
         error: function(xhr, status, error) {
-          // Handle error
-          alert('Error adding user: ' + error);
+          alert('Unable to save project: ' + error);
+        },
+        complete: function() {
+          btn.prop('disabled', false).removeAttr('aria-busy').html(originalButtonHtml);
         }
       });
     });

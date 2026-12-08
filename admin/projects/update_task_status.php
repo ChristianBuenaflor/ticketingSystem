@@ -2,82 +2,98 @@
 session_start();
 include('../../includes/connections.php');
 
-if (empty($_SESSION['logged_in']) || !isManagementRole((string) ($_SESSION['role'] ?? ''))) {
-    http_response_code(403);
-    exit('Forbidden');
-}
+header('Content-Type: application/json; charset=utf-8');
 
+$userRole = normalizeUserRole((string) ($_SESSION['role'] ?? ''));
+$userId = (int) ($_SESSION['user_id'] ?? 0);
+if (empty($_SESSION['logged_in']) || !isManagementRole($userRole)) {
+    http_response_code(403);
+    echo json_encode(['message' => 'Forbidden.']);
+    exit;
+}
 if (!isset($_POST['task_id'], $_POST['new_status'])) {
     http_response_code(400);
-    exit('Task ID or new status not provided!');
+    echo json_encode(['message' => 'Task ID or new status not provided.']);
+    exit;
 }
 
 $taskId = (int) $_POST['task_id'];
 $newStatus = (string) $_POST['new_status'];
-$userId = (int) ($_SESSION['user_id'] ?? 0);
-$validStatuses = ['To do', 'In progress', 'For Checking', 'Completed', 'Cancelled'];
-
+$validStatuses = ['To do', 'In progress', 'On hold', 'For Checking', 'Completed', 'Cancelled'];
 if ($taskId <= 0 || !in_array($newStatus, $validStatuses, true)) {
     http_response_code(400);
-    exit('Invalid task ID or status.');
+    echo json_encode(['message' => 'Invalid task ID or status.']);
+    exit;
 }
 if ($userId <= 0) {
     http_response_code(403);
-    exit('Forbidden');
+    echo json_encode(['message' => 'Forbidden.']);
+    exit;
 }
 if (!mysqli_begin_transaction($con)) {
     http_response_code(500);
-    exit('Unable to update task status.');
+    echo json_encode(['message' => 'Unable to update task status.']);
+    exit;
 }
 
-$statusStmt = mysqli_prepare($con, 'SELECT status, project_id FROM projects_task WHERE task_id = ?');
+$statusStmt = mysqli_prepare($con, 'SELECT status, project_id FROM projects_task WHERE task_id = ? FOR UPDATE');
 if (!$statusStmt) {
     mysqli_rollback($con);
     http_response_code(500);
-    exit('Unable to load task status.');
+    echo json_encode(['message' => 'Unable to load task status.']);
+    exit;
 }
 mysqli_stmt_bind_param($statusStmt, 'i', $taskId);
 if (!mysqli_stmt_execute($statusStmt)) {
     mysqli_stmt_close($statusStmt);
     mysqli_rollback($con);
     http_response_code(500);
-    exit('Unable to load task status.');
+    echo json_encode(['message' => 'Unable to load task status.']);
+    exit;
 }
-$statusResult = mysqli_stmt_get_result($statusStmt);
-$task = $statusResult ? mysqli_fetch_assoc($statusResult) : null;
+$taskResult = mysqli_stmt_get_result($statusStmt);
+$task = $taskResult ? mysqli_fetch_assoc($taskResult) : null;
 mysqli_stmt_close($statusStmt);
 if (!$task) {
     mysqli_rollback($con);
     http_response_code(404);
-    exit('Task not found.');
-}
-if (!canEditProject(
-    $con,
-    (int) $task['project_id'],
-    (string) ($_SESSION['role'] ?? ''),
-    $userId
-)) {
-    mysqli_rollback($con);
-    http_response_code(403);
-    exit('Forbidden');
+    echo json_encode(['message' => 'Task not found.']);
+    exit;
 }
 
-if ($newStatus !== $task['status']) {
+$projectId = (int) $task['project_id'];
+$canAccess = $userRole === 'head'
+    ? canAccessProject($con, $projectId, $userRole, $userId)
+    : canEditProject($con, $projectId, $userRole, $userId);
+if (!$canAccess || !canMoveTaskStatus($userRole, (string) $task['status'], $newStatus)) {
+    mysqli_rollback($con);
+    http_response_code(403);
+    echo json_encode(['message' => 'You cannot move this task to that status.']);
+    exit;
+}
+
+$previousStatus = (string) $task['status'];
+if ($newStatus !== $previousStatus) {
     date_default_timezone_set('Asia/Manila');
     $description = 'Moved this card to ' . $newStatus;
     $dateStamp = date('m/d/Y h:i a');
-    $commentStmt = mysqli_prepare($con, 'INSERT INTO task_comments (task_id, user_id, description, date_stamp) VALUES (?, ?, ?, ?)');
+    $commentStmt = mysqli_prepare(
+        $con,
+        "INSERT INTO task_comments (task_id, user_id, description, files, date_stamp) VALUES (?, ?, ?, '', ?)"
+    );
     if (!$commentStmt) {
         mysqli_rollback($con);
         http_response_code(500);
-        exit('Unable to record task activity.');
+        echo json_encode(['message' => 'Unable to record task activity.']);
+        exit;
     }
     mysqli_stmt_bind_param($commentStmt, 'iiss', $taskId, $userId, $description, $dateStamp);
     if (!mysqli_stmt_execute($commentStmt)) {
         mysqli_stmt_close($commentStmt);
         mysqli_rollback($con);
         http_response_code(500);
-        exit('Unable to record task activity.');
+        echo json_encode(['message' => 'Unable to record task activity.']);
+        exit;
     }
     mysqli_stmt_close($commentStmt);
 }
@@ -86,7 +102,8 @@ $updateStmt = mysqli_prepare($con, 'UPDATE projects_task SET status = ? WHERE ta
 if (!$updateStmt) {
     mysqli_rollback($con);
     http_response_code(500);
-    exit('Unable to update task status.');
+    echo json_encode(['message' => 'Unable to update task status.']);
+    exit;
 }
 mysqli_stmt_bind_param($updateStmt, 'si', $newStatus, $taskId);
 $updated = mysqli_stmt_execute($updateStmt);
@@ -94,8 +111,8 @@ mysqli_stmt_close($updateStmt);
 if (!$updated || !mysqli_commit($con)) {
     mysqli_rollback($con);
     http_response_code(500);
-    exit('Unable to update task status.');
+    echo json_encode(['message' => 'Unable to update task status.']);
+    exit;
 }
 
-echo 'Task status updated successfully!';
-?>
+echo json_encode(['status' => 'updated']);

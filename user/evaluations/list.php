@@ -15,8 +15,6 @@ if (!empty($_SESSION['logged_in'])) {
 $user_id = $_SESSION['user_id'];
 $user_role = normalizeUserRole((string) $_SESSION['role']);
 
-
-
 ?>
 <!DOCTYPE html>
 <html lang="en">

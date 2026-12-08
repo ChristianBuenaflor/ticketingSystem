@@ -1,5 +1,6 @@
 <?php
 include("../../includes/connections.php");
+require_once("../../includes/task_deadlines.php");
 session_start();
 
 if (!empty($_SESSION['logged_in'])) {
@@ -15,6 +16,8 @@ if (!empty($_SESSION['logged_in'])) {
 
 $user_id = $_SESSION['user_id'];
 $canManageProject = false;
+$canCreateTasks = false;
+$canAddTasks = false;
 
 $quserP = "Select * from users where user_id = $user_id";
 $resultuserP = mysqli_query($con, $quserP);
@@ -39,14 +42,26 @@ if (isset($_GET['project'])) {
         exit;
     }
     $canManageProject = canEditProject($con, $project_id, $userRole, (int) $user_id);
+    $canCreateTasks = canCreateTask($userRole)
+        && canAccessProject($con, $project_id, $userRole, (int) $user_id);
     $_SESSION['project'] = $project_id;
 
-    $queryx = "SELECT * FROM projects where project_id = $project_id";
+    $queryx = "SELECT projects.*,
+                      COALESCE(NULLIF(TRIM(CONCAT_WS(' ', creator_info.first_name, creator_info.last_name)), ''),
+                               creator.email, 'Unknown') AS creator_name
+               FROM projects
+               LEFT JOIN users AS creator ON creator.user_id = projects.created_by
+               LEFT JOIN users_info AS creator_info ON creator_info.user_id = projects.created_by
+               WHERE projects.project_id = $project_id";
     $resultx = mysqli_query($con, $queryx);
     if (mysqli_num_rows($resultx) > 0) {
         while ($rowx = $resultx->fetch_assoc()) {
             $project_title = $rowx['project_title'];
             $project_description = nl2br($rowx['project_description']);
+            $project_creator = $rowx['creator_name'];
+            $project_created = trim((string) ($rowx['date_created'] ?? '')) ?: 'Not recorded';
+            $canAddTasks = $canCreateTasks
+                && strtolower(trim((string) ($rowx['status'] ?? ''))) !== 'closed';
         }
     }
 }
@@ -186,46 +201,173 @@ if (isset($_GET['project'])) {
         }
 
         .row-kanban {
+            display: flex;
+            align-items: stretch;
+            gap: 16px;
             overflow-x: auto;
             overflow-y: hidden;
-            white-space: nowrap;
-            padding-bottom: 10px;
+            white-space: normal;
+            padding: 16px;
             margin: 0;
             width: 100%;
-            height: 400px;
-            max-width: 1190px;
+            min-height: 430px;
+            background: #f3f5f9;
+            scroll-snap-type: x proximity;
+        }
+
+        #kanban-results {
+            position: relative;
+        }
+
+        .kanban-loading-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, .75);
         }
 
         .col-kanban {
-            display: inline-block;
-            width: 270px;
-            margin-right: 15px;
-            margin-left: 15px;
-            opacity: .85;
+            display: flex;
+            flex: 0 0 280px;
+            flex-direction: column;
+            gap: 12px;
+            width: 280px;
+            min-width: 250px;
+            margin: 0;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, .06);
             vertical-align: top;
+            scroll-snap-align: start;
         }
 
         .card-kanban {
             color: #ffffff;
-            padding: 12px 12px;
+            display: flex;
+            align-items: center;
+            min-height: 46px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            font-weight: 700;
+        }
+
+        .project-created-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            margin: 0 0 6px;
+            color: #475569;
+            font-size: .75rem;
+        }
+
+        .task-deadline-badge {
+            display: inline-block;
+            border-radius: .25rem;
+            padding: .2rem .4rem;
+            font-size: .8rem;
+            font-weight: 600;
+            line-height: 1.35;
+        }
+
+        .col-kanban .task-deadline-badge {
+            font-size: .8rem;
+        }
+
+        .task-deadline-overdue {
+            background-color: #ffe4e6;
+            color: #881337;
+        }
+
+        .task-deadline-due-soon {
+            background-color: #fef08a;
+            color: #713f12;
+        }
+
+        div.card-kanban.tasks.task-deadline-overdue {
+            background-color: #fff1f2;
+            border-color: #fecdd3;
+            color: #881337;
+        }
+
+        div.card-kanban.tasks.task-deadline-due-soon {
+            background-color: #fffbeb;
+            border-color: #fde68a;
+            color: #713f12;
+        }
+
+        #completed .task-deadline-overdue,
+        #completed .task-deadline-due-soon,
+        #cancelled .task-deadline-overdue,
+        #cancelled .task-deadline-due-soon {
+            background-color: #fff;
+            border-color: #e2e8f0;
+            color: #343a40;
+        }
+
+        .task-card-deadline {
+            margin: .5rem 0 0;
+            font-size: .75rem;
+        }
+
+        .task-card-last-moved {
+            margin: .35rem 0 0;
+            color: #64748b;
+            font-size: .75rem;
+            font-style: italic;
         }
 
 
 
-
-        div.col-kanban span {
-            font-size: .65rem;
+        .col-kanban > .card-kanban:not(.tasks) span {
+            font-size: .9rem;
         }
 
         div.card-kanban.tasks {
+            display: block;
+            min-height: 0;
             background-color: #fff;
             color: #343a40;
-            white-space: wrap;
+            white-space: normal;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+            cursor: grab;
+            transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, opacity .18s ease;
         }
 
         div.card-kanban.tasks:hover {
-            cursor: pointer;
-            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+            transform: translateY(-2px);
+            border-color: #cbd5e1;
+            box-shadow: 0 8px 18px rgba(15, 23, 42, .12);
+        }
+
+        div.card-kanban.tasks.is-dragging {
+            opacity: .45;
+            transform: scale(.97) rotate(1deg);
+            cursor: grabbing;
+        }
+
+        div.task-div.is-drop-target {
+            border-color: #60a5fa;
+            background: #eff6ff;
+            box-shadow: inset 0 0 0 2px #bfdbfe;
+        }
+
+        div.task-div.is-drop-complete {
+            animation: kanban-drop-pulse .42s ease-out;
+        }
+
+        @keyframes kanban-drop-pulse {
+            50% {
+                box-shadow: inset 0 0 0 3px #93c5fd;
+            }
         }
 
         div.card-kanban.tasks img {
@@ -236,13 +378,19 @@ if (isset($_GET['project'])) {
         }
 
         div.task-div {
+            flex: 1;
             max-height: 315px;
             min-height: 315px;
             overflow: auto;
+            padding: 8px;
+            border: 1px dashed transparent;
+            border-radius: 10px;
+            background: #f8fafc;
+            transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
         }
 
         div.task-div>div {
-            margin-bottom: 15px;
+            margin-bottom: 10px;
         }
 
         div.task-div>div:last-child {
@@ -268,6 +416,37 @@ if (isset($_GET['project'])) {
         div.task-div::-webkit-scrollbar-thumb:hover {
             background: #555;
             /* Color of the scrollbar handle on hover */
+        }
+
+        @media (max-width: 767.98px) {
+            .row-kanban {
+                min-height: 0;
+                padding: 10px;
+            }
+
+            .col-kanban {
+                flex-basis: 86vw;
+                width: 86vw;
+                min-width: 250px;
+            }
+
+            div.task-div {
+                max-height: 52vh;
+                min-height: 220px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .card-kanban.tasks,
+            div.task-div {
+                transition: none;
+                animation: none;
+            }
+
+            .card-kanban.tasks:hover,
+            .card-kanban.tasks.is-dragging {
+                transform: none;
+            }
         }
 
         .invisible {
@@ -309,6 +488,11 @@ if (isset($_GET['project'])) {
 
         .badge.In.progress {
             background-color: darkcyan;
+            color: #fff;
+        }
+
+        .badge.On.hold {
+            background-color: #b7791f;
             color: #fff;
         }
 
@@ -511,7 +695,13 @@ if (isset($_GET['project'])) {
 
                 <div class="row mt-4 card shadow-sm">
                     <div class="card-header d-flex" style="justify-content: space-between;">
-                        <h6 style="padding: 12px 0px"><i class="ri-server-line"></i> <?= $project_title ?></h6>
+                        <div>
+                            <h6 style="padding: 12px 0px; margin-bottom:0"><i class="ri-server-line"></i> <?= $project_title ?></h6>
+                            <div class="project-created-meta">
+                                <span>Created by: <?= htmlspecialchars((string) $project_creator, ENT_QUOTES, 'UTF-8') ?></span>
+                                <span>Created: <?= htmlspecialchars((string) $project_created, ENT_QUOTES, 'UTF-8') ?></span>
+                            </div>
+                        </div>
 
                     </div>
                     <div class="card-body" style="padding:0">
@@ -580,19 +770,20 @@ if (isset($_GET['project'])) {
                                                         echo 'py-4';
                                                     } ?>" style="justify-content: space-between; padding: 6px 12px;">
                         <h6>Tasks</h6>
-                        <?php if ($canManageProject) { ?>
+                        <?php if ($canAddTasks) { ?>
                             <button style="padding:6px 12px" class="btn btn-add" data-bs-toggle="modal" data-bs-target="#addTaskM"><i class="ri-add-circle-fill"></i> Add Task</button>
                         <?php } ?>
                     </div>
                     <div class="card-body" style="position: relative;" id="task-results">
 
 
-                        <div class="d-flex" style="position:absolute; width: 100px; top:10px; right:200px; z-index:999999999">
+                        <div class="d-flex" style="position:absolute; width: 100px; top:10px; right:200px; z-index:1">
                             <select class="status_filter" id="statusFilter">
                                 <option value="">-</option>
                                 <option value=" ">All</option>
                                 <option value="To do">To do</option>
                                 <option value="In progress">In progress</option>
+                                <option value="On hold">On hold</option>
                                 <option value="For Checking">For Checking</option>
                                 <option value="Completed">Completed</option>
                                 <option value="Cancelled">Cancelled</option>
@@ -606,6 +797,7 @@ if (isset($_GET['project'])) {
                                     <th style="width: 300px;">Title</th>
                                     <th>Start Date</th>
                                     <th>Deadline</th>
+                                    <th>Created by</th>
                                     <th>Status</th>
                                     <th class="text-center"><i class="ri-menu-line"></i></th>
                                 </tr>
@@ -616,8 +808,31 @@ if (isset($_GET['project'])) {
 
                                 $project_id = $_SESSION['project'];
 
-                                $query = "SELECT * FROM projects_task where project_id = $project_id";
+                                $query = "SELECT projects_task.*,
+                                                 COALESCE(NULLIF(TRIM(CONCAT_WS(' ', users_info.first_name, users_info.last_name)), ''),
+                                                          users.email, 'Unknown') AS creator_name,
+                                                 (SELECT task_comments.date_stamp
+                                                  FROM task_comments
+                                                  WHERE task_comments.task_id = projects_task.task_id
+                                                    AND task_comments.description LIKE 'Moved this card to %'
+                                                  ORDER BY task_comments.comment_id DESC
+                                                  LIMIT 1) AS last_moved_at,
+                                                 (SELECT COALESCE(NULLIF(TRIM(CONCAT_WS(' ', mover_info.first_name, mover_info.last_name)), ''),
+                                                                  mover.email, 'Unknown')
+                                                  FROM task_comments AS last_move
+                                                  LEFT JOIN users AS mover ON mover.user_id = last_move.user_id
+                                                  LEFT JOIN users_info AS mover_info ON mover_info.user_id = mover.user_id
+                                                  WHERE last_move.task_id = projects_task.task_id
+                                                    AND last_move.description LIKE 'Moved this card to %'
+                                                  ORDER BY last_move.comment_id DESC
+                                                  LIMIT 1) AS last_moved_by
+                                          FROM projects_task
+                                          LEFT JOIN users ON users.user_id = projects_task.user_id
+                                          LEFT JOIN users_info ON users_info.user_id = projects_task.user_id
+                                          WHERE projects_task.project_id = $project_id";
                                 $result = mysqli_query($con, $query);
+                                $lastMovedByTask = [];
+                                $lastMoverNameByTask = [];
 
 
                                 $todoC = 1;
@@ -630,12 +845,15 @@ if (isset($_GET['project'])) {
                                 if (mysqli_num_rows($result) > 0) {
                                     while ($row = $result->fetch_assoc()) {
                                         $task_id = $row['task_id'];
+                                        $lastMovedByTask[(int) $task_id] = trim((string) ($row['last_moved_at'] ?? ''));
+                                        $lastMoverNameByTask[(int) $task_id] = trim((string) ($row['last_moved_by'] ?? ''));
                                         $task_userID = $row['user_id'];
                                         $task_title = $row['task_title'];
                                         $task_description = $row['description'];
                                         $task_status = $row['status'];
                                         $task_startDate = $row['start_date'];
                                         $task_deadline = $row['deadline'];
+                                        $task_deadline_status = getTaskDeadlineStatus((string) $task_deadline);
                                         $task_files = $row['files'];
 
 
@@ -661,6 +879,11 @@ if (isset($_GET['project'])) {
 
                                                                                     $inprogressC++;
                                                                                     echo 'darkcyan';
+                                                ?>
+                                                    "><span><i style="font-size: 1.2rem; color:rgba(0, 0, 0, 0.2)" class="ri-checkbox-blank-line"></i>
+                                                    <?php
+                                                                                } else if ($task_status == 'On hold') {
+                                                                                    echo '#b7791f';
                                                 ?>
                                                     "><span><i style="font-size: 1.2rem; color:rgba(0, 0, 0, 0.2)" class="ri-checkbox-blank-line"></i>
                                                     <?php
@@ -690,7 +913,16 @@ if (isset($_GET['project'])) {
                                                                     ?>&nbsp;<?= sprintf("%04d", $task_id); ?></td>
                                             <td><a href='#' class="previewTaskM" data-task-id="<?= $task_id ?>"><?= $task_title ?></a></td>
                                             <td><?= $task_startDate ?></td>
-                                            <td><?= $task_deadline ?></td>
+                                            <td>
+                                                <?php if ($task_deadline_status !== '') { ?>
+                                                    <span class="task-deadline-badge task-deadline-<?= $task_deadline_status ?>">
+                                                        <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : 'Due within 24 hours: ' ?><?= htmlspecialchars((string) $task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                    </span>
+                                                <?php } else { ?>
+                                                    <?= htmlspecialchars((string) $task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                <?php } ?>
+                                            </td>
+                                            <td><?= htmlspecialchars($row['creator_name'], ENT_QUOTES, 'UTF-8') ?></td>
                                             <td><?= $task_status ?></td>
                                             <td class="text-center">
 
@@ -729,12 +961,12 @@ if (isset($_GET['project'])) {
                                                         echo 'py-4';
                                                     } ?>" style="justify-content: space-between; padding: 6px 12px;">
                         <h6>Tasks Kanban</h6>
-                        <?php if ($canManageProject) { ?>
+                        <?php if ($canAddTasks) { ?>
                             <button style="padding:6px 12px" class="btn btn-add" data-bs-toggle="modal" data-bs-target="#addTaskM"><i class="ri-add-circle-fill"></i> Add Task</button>
                         <?php } ?>
                     </div>
                     <div class="card-body" style="padding:0" id="kanban-results">
-                        <div class="row-kanban" style="background-color: rgba(0, 0, 0, 0.1); padding:14px 0px">
+                        <div class="row-kanban">
 
                             <!-- To do -->
                             <div class="col-kanban">
@@ -766,17 +998,31 @@ if (isset($_GET['project'])) {
                                             // $resultu = mysqli_query($con, $sqlu);
                                             $profiles_type = $row['profile_type'];
                                             $profiles = $row['profile'];
+                                            $task_deadline = trim((string) ($row['deadline'] ?? ''));
+                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline);
+                                            $task_last_moved = $lastMovedByTask[(int) $row['task_id']] ?? "";
                                             if (empty($profiles)) {
                                                 $profiles = file_get_contents('images/Default_pfp.png');
                                             }
                                     ?>
 
-                                            <div class="card-kanban tasks previewTaskM" draggable="true" data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
+                                            <div class="card-kanban tasks <?= $task_deadline_status !== "" ? "task-deadline-" . $task_deadline_status : "" ?> previewTaskM" data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
 
                                                 <div class="d-flex gap-2">
                                                     <?php echo '<img src="data:' . $profiles_type . ';base64,' . base64_encode($profiles) . '" alt="">'; ?>
                                                     <span><?= $row['task_title']; ?></span>
                                                 </div>
+                                                <?php if ($task_deadline !== '') { ?>
+                                                    <div class="task-card-deadline">
+                                                        Deadline: <span class="task-deadline-badge <?= $task_deadline_status !== '' ? 'task-deadline-' . $task_deadline_status : '' ?>">
+                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within 24 hours: ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                        </span>
+                                                    </div>
+                                                <?php } ?>
+                                                    <div class="task-card-last-moved">Last moved: <?= htmlspecialchars($task_last_moved !== "" ? $task_last_moved : "Not moved yet", ENT_QUOTES, "UTF-8") ?></div>
+                                                    <?php if (!empty($lastMoverNameByTask[(int) $row['task_id']])) { ?>
+                                                        <div class="task-card-last-moved">Moved by: <?= htmlspecialchars($lastMoverNameByTask[(int) $row['task_id']], ENT_QUOTES, "UTF-8") ?></div>
+                                                    <?php } ?>
 
                                             </div>
 
@@ -815,17 +1061,31 @@ if (isset($_GET['project'])) {
                                         while ($row = $result->fetch_assoc()) {
                                             $profiles_type = $row['profile_type'];
                                             $profiles = $row['profile'];
+                                            $task_deadline = trim((string) ($row['deadline'] ?? ''));
+                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline);
+                                            $task_last_moved = $lastMovedByTask[(int) $row['task_id']] ?? "";
                                             if (empty($profiles)) {
                                                 $profiles = file_get_contents('images/Default_pfp.png');
                                             }
                                     ?>
 
-                                            <div class="card-kanban tasks previewTaskM" draggable="true" data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
+                                            <div class="card-kanban tasks <?= $task_deadline_status !== "" ? "task-deadline-" . $task_deadline_status : "" ?> previewTaskM" data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
 
                                                 <div class="d-flex gap-2">
                                                     <?php echo '<img src="data:' . $profiles_type . ';base64,' . base64_encode($profiles) . '" alt="">'; ?>
                                                     <span><?= $row['task_title']; ?></span>
                                                 </div>
+                                                <?php if ($task_deadline !== '') { ?>
+                                                    <div class="task-card-deadline">
+                                                        Deadline: <span class="task-deadline-badge <?= $task_deadline_status !== '' ? 'task-deadline-' . $task_deadline_status : '' ?>">
+                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within 24 hours: ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                        </span>
+                                                    </div>
+                                                <?php } ?>
+                                                    <div class="task-card-last-moved">Last moved: <?= htmlspecialchars($task_last_moved !== "" ? $task_last_moved : "Not moved yet", ENT_QUOTES, "UTF-8") ?></div>
+                                                    <?php if (!empty($lastMoverNameByTask[(int) $row['task_id']])) { ?>
+                                                        <div class="task-card-last-moved">Moved by: <?= htmlspecialchars($lastMoverNameByTask[(int) $row['task_id']], ENT_QUOTES, "UTF-8") ?></div>
+                                                    <?php } ?>
 
                                             </div>
                                     <?php
@@ -839,6 +1099,51 @@ if (isset($_GET['project'])) {
 
                             </div>
                             <!-- In progress -->
+
+                            <!-- On hold -->
+                            <div class="col-kanban">
+                                <div class="card-kanban" style="background-color: #b7791f;">
+                                    <span>On hold</span>
+                                </div>
+                                <div id="onHold" class="mt-3 task-div">
+                                    <?php
+                                    $query = "SELECT * FROM projects_task LEFT JOIN users_info ON projects_task.user_id = users_info.user_id WHERE status = 'On hold' AND project_id = $project_id ORDER BY orders DESC";
+                                    $result = mysqli_query($con, $query);
+                                    if (mysqli_num_rows($result) > 0) {
+                                        while ($row = $result->fetch_assoc()) {
+                                            $profiles_type = $row['profile_type'];
+                                            $profiles = $row['profile'];
+                                            $task_deadline = trim((string) ($row['deadline'] ?? ''));
+                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline);
+                                            $task_last_moved = $lastMovedByTask[(int) $row['task_id']] ?? "";
+                                            if (empty($profiles)) {
+                                                $profiles = file_get_contents('images/Default_pfp.png');
+                                            }
+                                    ?>
+                                            <div class="card-kanban tasks <?= $task_deadline_status !== "" ? "task-deadline-" . $task_deadline_status : "" ?> previewTaskM" data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
+                                                <div class="d-flex gap-2">
+                                                    <?php echo '<img src="data:' . $profiles_type . ';base64,' . base64_encode($profiles) . '" alt="">'; ?>
+                                                    <span><?= $row['task_title']; ?></span>
+                                                </div>
+                                                <?php if ($task_deadline !== '') { ?>
+                                                    <div class="task-card-deadline">
+                                                        Deadline: <span class="task-deadline-badge <?= $task_deadline_status !== '' ? 'task-deadline-' . $task_deadline_status : '' ?>">
+                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within 24 hours: ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                        </span>
+                                                    </div>
+                                                <?php } ?>
+                                                    <div class="task-card-last-moved">Last moved: <?= htmlspecialchars($task_last_moved !== "" ? $task_last_moved : "Not moved yet", ENT_QUOTES, "UTF-8") ?></div>
+                                                    <?php if (!empty($lastMoverNameByTask[(int) $row['task_id']])) { ?>
+                                                        <div class="task-card-last-moved">Moved by: <?= htmlspecialchars($lastMoverNameByTask[(int) $row['task_id']], ENT_QUOTES, "UTF-8") ?></div>
+                                                    <?php } ?>
+                                            </div>
+                                    <?php
+                                        }
+                                    }
+                                    ?>
+                                </div>
+                            </div>
+                            <!-- On hold -->
 
 
                             <!-- For Checking -->
@@ -858,17 +1163,31 @@ if (isset($_GET['project'])) {
                                         while ($row = $result->fetch_assoc()) {
                                             $profiles_type = $row['profile_type'];
                                             $profiles = $row['profile'];
+                                            $task_deadline = trim((string) ($row['deadline'] ?? ''));
+                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline);
+                                            $task_last_moved = $lastMovedByTask[(int) $row['task_id']] ?? "";
                                             if (empty($profiles)) {
                                                 $profiles = file_get_contents('images/Default_pfp.png');
                                             }
                                     ?>
 
-                                            <div class="card-kanban tasks previewTaskM" draggable="true" data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
+                                            <div class="card-kanban tasks <?= $task_deadline_status !== "" ? "task-deadline-" . $task_deadline_status : "" ?> previewTaskM" data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
 
                                                 <div class="d-flex gap-2">
                                                     <?php echo '<img src="data:' . $profiles_type . ';base64,' . base64_encode($profiles) . '" alt="">'; ?>
                                                     <span><?= $row['task_title']; ?></span>
                                                 </div>
+                                                <?php if ($task_deadline !== '') { ?>
+                                                    <div class="task-card-deadline">
+                                                        Deadline: <span class="task-deadline-badge <?= $task_deadline_status !== '' ? 'task-deadline-' . $task_deadline_status : '' ?>">
+                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within 24 hours: ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                        </span>
+                                                    </div>
+                                                <?php } ?>
+                                                    <div class="task-card-last-moved">Last moved: <?= htmlspecialchars($task_last_moved !== "" ? $task_last_moved : "Not moved yet", ENT_QUOTES, "UTF-8") ?></div>
+                                                    <?php if (!empty($lastMoverNameByTask[(int) $row['task_id']])) { ?>
+                                                        <div class="task-card-last-moved">Moved by: <?= htmlspecialchars($lastMoverNameByTask[(int) $row['task_id']], ENT_QUOTES, "UTF-8") ?></div>
+                                                    <?php } ?>
 
                                             </div>
                                     <?php
@@ -902,17 +1221,31 @@ if (isset($_GET['project'])) {
                                         while ($row = $result->fetch_assoc()) {
                                             $profiles_type = $row['profile_type'];
                                             $profiles = $row['profile'];
+                                            $task_deadline = trim((string) ($row['deadline'] ?? ''));
+                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline);
+                                            $task_last_moved = $lastMovedByTask[(int) $row['task_id']] ?? "";
                                             if (empty($profiles)) {
                                                 $profiles = file_get_contents('images/Default_pfp.png');
                                             }
                                     ?>
 
-                                            <div class="card-kanban tasks previewTaskM" draggable="true" data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
+                                            <div class="card-kanban tasks <?= $task_deadline_status !== "" ? "task-deadline-" . $task_deadline_status : "" ?> previewTaskM" data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
 
                                                 <div class="d-flex gap-2">
                                                     <?php echo '<img src="data:' . $profiles_type . ';base64,' . base64_encode($profiles) . '" alt="">'; ?>
                                                     <span><?= $row['task_title']; ?></span>
                                                 </div>
+                                                <?php if ($task_deadline !== '') { ?>
+                                                    <div class="task-card-deadline">
+                                                        Deadline: <span class="task-deadline-badge <?= $task_deadline_status !== '' ? 'task-deadline-' . $task_deadline_status : '' ?>">
+                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within 24 hours: ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                        </span>
+                                                    </div>
+                                                <?php } ?>
+                                                    <div class="task-card-last-moved">Last moved: <?= htmlspecialchars($task_last_moved !== "" ? $task_last_moved : "Not moved yet", ENT_QUOTES, "UTF-8") ?></div>
+                                                    <?php if (!empty($lastMoverNameByTask[(int) $row['task_id']])) { ?>
+                                                        <div class="task-card-last-moved">Moved by: <?= htmlspecialchars($lastMoverNameByTask[(int) $row['task_id']], ENT_QUOTES, "UTF-8") ?></div>
+                                                    <?php } ?>
 
                                             </div>
                                     <?php
@@ -944,17 +1277,31 @@ if (isset($_GET['project'])) {
                                         while ($row = $result->fetch_assoc()) {
                                             $profiles_type = $row['profile_type'];
                                             $profiles = $row['profile'];
+                                            $task_deadline = trim((string) ($row['deadline'] ?? ''));
+                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline);
+                                            $task_last_moved = $lastMovedByTask[(int) $row['task_id']] ?? "";
                                             if (empty($profiles)) {
                                                 $profiles = file_get_contents('images/Default_pfp.png');
                                             }
                                     ?>
 
-                                            <div class="card-kanban tasks previewTaskM" draggable="true" data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
+                                            <div class="card-kanban tasks <?= $task_deadline_status !== "" ? "task-deadline-" . $task_deadline_status : "" ?> previewTaskM" data-taskid="<?= $row['task_id']; ?>" data-task-id="<?= $row['task_id']; ?>">
 
                                                 <div class="d-flex gap-2">
                                                     <?php echo '<img src="data:' . $profiles_type . ';base64,' . base64_encode($profiles) . '" alt="">'; ?>
                                                     <span><?= $row['task_title']; ?></span>
                                                 </div>
+                                                <?php if ($task_deadline !== '') { ?>
+                                                    <div class="task-card-deadline">
+                                                        Deadline: <span class="task-deadline-badge <?= $task_deadline_status !== '' ? 'task-deadline-' . $task_deadline_status : '' ?>">
+                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within 24 hours: ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                        </span>
+                                                    </div>
+                                                <?php } ?>
+                                                    <div class="task-card-last-moved">Last moved: <?= htmlspecialchars($task_last_moved !== "" ? $task_last_moved : "Not moved yet", ENT_QUOTES, "UTF-8") ?></div>
+                                                    <?php if (!empty($lastMoverNameByTask[(int) $row['task_id']])) { ?>
+                                                        <div class="task-card-last-moved">Moved by: <?= htmlspecialchars($lastMoverNameByTask[(int) $row['task_id']], ENT_QUOTES, "UTF-8") ?></div>
+                                                    <?php } ?>
 
                                             </div>
                                     <?php
@@ -1325,7 +1672,7 @@ if (isset($_GET['project'])) {
 
 
 
-    <?php if ($canManageProject) { ?>
+    <?php if ($canCreateTasks) { ?>
         <!-- Modal -->
 
         <div class="modal fade" id="addTaskM" data-bs-backdrop="static" tabindex="-1" data-bs-keyboard="false" aria-labelledby="addTaskMLabel" aria-hidden="true">
@@ -1366,10 +1713,13 @@ if (isset($_GET['project'])) {
                                 <div class="col">
                                     <select name="task_status" id="selectStatus" class="select_status selectpicker">
                                         <option selected value="To do">To do</option>
+                                        <?php if (in_array($userRole, ['admin', 'director'], true)) { ?>
                                         <option value="In progress">In progress</option>
+                                        <option value="On hold">On hold</option>
                                         <option value="For Checking">For Checking</option>
                                         <option value="Completed">Completed</option>
                                         <option value="Cancelled">Cancelled</option>
+                                        <?php } ?>
                                     </select>
                                 </div>
                             </div>
@@ -1479,6 +1829,7 @@ if (isset($_GET['project'])) {
                                     <ul class="dropdown-menu task-move-menu">
                                         <li><button type="button" class="dropdown-item task-move-status" data-status="To do">To do</button></li>
                                         <li><button type="button" class="dropdown-item task-move-status" data-status="In progress">In progress</button></li>
+                                        <li><button type="button" class="dropdown-item task-move-status" data-status="On hold">On hold</button></li>
                                         <li><button type="button" class="dropdown-item task-move-status" data-status="For Checking">For Checking</button></li>
                                         <li><button type="button" class="dropdown-item task-move-status" data-status="Completed">Completed</button></li>
                                         <li><button type="button" class="dropdown-item task-move-status" data-status="Cancelled">Cancelled</button></li>
@@ -1778,7 +2129,7 @@ if (isset($_GET['project'])) {
                             $('#statusFilter').on('change', function() {
                                 var selectedStatus = $(this).val();
 
-                                table.column(4).search(selectedStatus).draw(); // Assuming status column is the third column (index 2)
+                                table.column(5).search(selectedStatus).draw();
                             });
 
 
@@ -1866,6 +2217,8 @@ if (isset($_GET['project'])) {
                                     return 'To do';
                                 } else if (status === 'inProgress') {
                                     return 'In progress';
+                                } else if (status === 'onHold') {
+                                    return 'On hold';
                                 } else if (status === 'forChecking') {
                                     return 'For Checking';
                                 } else if (status === 'completed') {
@@ -2139,6 +2492,23 @@ if (isset($_GET['project'])) {
 
 
 <script>
+    $(document).ajaxComplete(function(event, xhr) {
+        var response = xhr.responseJSON;
+        if (!response) {
+            try {
+                response = JSON.parse(xhr.responseText);
+            } catch (error) {
+                return;
+            }
+        }
+        if (response && response.activity_logged === false) {
+            alert('The task was saved, but its recent activity could not be recorded.');
+        }
+        if (response && response.task_notification_sent === false) {
+            alert(response.message || 'Task was created, but its email notification could not be sent.');
+        }
+    });
+
     $(document).on('click', '.task-move-toggle', function(event) {
         event.preventDefault();
         event.stopPropagation();
@@ -2156,6 +2526,7 @@ if (isset($_GET['project'])) {
         var statusLanes = {
             'To do': 'toDo',
             'In progress': 'inProgress',
+            'On hold': 'onHold',
             'For Checking': 'forChecking',
             'Completed': 'completed',
             'Cancelled': 'cancelled'
@@ -2187,7 +2558,7 @@ if (isset($_GET['project'])) {
                         order: [[0, 'desc']]
                     });
                     $('#statusFilter').on('change', function() {
-                        table.column(4).search($(this).val()).draw();
+                        table.column(5).search($(this).val()).draw();
                     });
                 });
             })
@@ -2964,6 +3335,11 @@ if (isset($_GET['project'])) {
             // Prevent default form submission
             event.preventDefault();
 
+            var submitButton = $('#addtaskBtn');
+            if (submitButton.prop('disabled')) return;
+            var originalButtonHtml = submitButton.html();
+            submitButton.prop('disabled', true).attr('aria-busy', 'true')
+                .html('<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Creating...');
 
 
             //   const toastLiveExample = document.getElementById('liveToast')
@@ -3024,7 +3400,7 @@ if (isset($_GET['project'])) {
                             $('#statusFilter').on('change', function() {
                                 var selectedStatus = $(this).val();
 
-                                table.column(4).search(selectedStatus).draw(); // Assuming status column is the third column (index 2)
+                                table.column(5).search(selectedStatus).draw();
                             });
 
 
@@ -3131,6 +3507,8 @@ if (isset($_GET['project'])) {
                                     return 'To do';
                                 } else if (status === 'inProgress') {
                                     return 'In progress';
+                                } else if (status === 'onHold') {
+                                    return 'On hold';
                                 } else if (status === 'forChecking') {
                                     return 'For Checking';
                                 } else if (status === 'completed') {
@@ -3226,8 +3604,10 @@ if (isset($_GET['project'])) {
                     }
                 },
                 error: function(xhr, status, error) {
-                    // Handle error
-                    alert('Error adding user: ' + error);
+                    alert('Unable to create task: ' + error);
+                },
+                complete: function() {
+                    submitButton.prop('disabled', false).removeAttr('aria-busy').html(originalButtonHtml);
                 }
             });
         });
@@ -3305,7 +3685,7 @@ if (isset($_GET['project'])) {
                 });
                 $('#statusFilter').on('change', function() {
                     var selectedStatus = $(this).val();
-                    table.column(4).search(selectedStatus).draw(); // Assuming status column is the third column (index 2)
+                    table.column(5).search(selectedStatus).draw();
                 });
 
 
@@ -3349,6 +3729,8 @@ if (isset($_GET['project'])) {
                 return 'To do';
             } else if (status === 'inProgress') {
                 return 'In progress';
+            } else if (status === 'onHold') {
+                return 'On hold';
             } else if (status === 'forChecking') {
                 return 'For Checking';
             } else if (status === 'completed') {
@@ -3668,7 +4050,124 @@ if (isset($_GET['project'])) {
 
 <script>
     $(document).ready(function() {
+        let kanbanMoveRequests = 0;
+        const isKanbanMoveRequest = settings => /update_task_(order|status)\.php(?:\?|$)/.test(settings.url);
 
+        $(document)
+            .on('ajaxSend.kanbanLoading', function(event, xhr, settings) {
+                if (!isKanbanMoveRequest(settings)) return;
+                xhr.kanbanMoveRequest = true;
+                kanbanMoveRequests++;
+                if (kanbanMoveRequests === 1) {
+                    $('#kanban-results')
+                        .attr('aria-busy', 'true')
+                        .append('<div class="kanban-loading-overlay" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Updating board...</span></div>');
+                }
+            })
+            .on('ajaxComplete.kanbanLoading', function(event, xhr) {
+                if (!xhr.kanbanMoveRequest) return;
+                kanbanMoveRequests = Math.max(0, kanbanMoveRequests - 1);
+                if (kanbanMoveRequests === 0) {
+                    $('#kanban-results').removeAttr('aria-busy').find('.kanban-loading-overlay').remove();
+                }
+            });
+
+        const projectPageUrl = 'view.php?project=<?= (int) $project_id ?>';
+        const projectTabTargets = {
+            overview: '#div-overview',
+            list: '#task-results',
+            kanban: '#kanban-results',
+            files: '#files-results',
+            comments: '#project-other-comments-results'
+        };
+
+        function refreshProjectTab(tab) {
+            const targetSelector = projectTabTargets[tab];
+            const target = $(targetSelector);
+            const tableSelector = tab === 'list' ? '#task-table-list'
+                : tab === 'files' ? '#files-table-list' : null;
+            const contentSelector = tab === 'kanban' ? '#kanban-results > *' : targetSelector;
+
+            if (tableSelector && $.fn.DataTable.isDataTable(tableSelector)) {
+                $(tableSelector).DataTable().destroy();
+            }
+
+            target.attr('aria-busy', 'true').load(
+                projectPageUrl + '&_tab_refresh=' + Date.now() + ' ' + contentSelector,
+                function(response, status, xhr) {
+                    target.removeAttr('aria-busy');
+                    if (status !== 'success') {
+                        console.error('Unable to refresh project tab:', xhr.statusText);
+                        alert('Unable to refresh this project tab. Please try again.');
+                        return;
+                    }
+
+                    if (tab === 'list') {
+                        $('.status_filter').select2({ width: '100%', placeholder: 'Status' });
+                        const table = $('#task-table-list').DataTable({
+                            lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
+                            pageLength: 10,
+                            order: [[0, 'desc']]
+                        });
+                        $('#statusFilter').off('change.projectTab').on('change.projectTab', function() {
+                            table.column(5).search($(this).val()).draw();
+                        });
+                    } else if (tab === 'files') {
+                        $('#files-table-list').DataTable({
+                            lengthMenu: [[10, 25, 50, -1], [10, 25, 50, 'All']],
+                            pageLength: 10,
+                            order: [[0, 'desc']]
+                        });
+                    } else if (tab === 'kanban') {
+                        const board = $('#kanban-results');
+                        const statusByLane = {
+                            toDo: 'To do',
+                            inProgress: 'In progress',
+                            onHold: 'On hold',
+                            forChecking: 'For Checking',
+                            completed: 'Completed',
+                            cancelled: 'Cancelled'
+                        };
+
+                        board.off('.projectTabRefresh')
+                            .on('dragstart.projectTabRefresh', '.card-kanban.tasks', function(event) {
+                                event.originalEvent.dataTransfer.setData('text/plain', $(this).data('taskid'));
+                            })
+                            .on('dragover.projectTabRefresh', '.task-div', function(event) {
+                                if ($(this).attr('data-drop-disabled') !== 'true') {
+                                    event.preventDefault();
+                                }
+                            })
+                            .on('drop.projectTabRefresh', '.task-div', function(event) {
+                                event.preventDefault();
+                                const taskId = event.originalEvent.dataTransfer.getData('text/plain');
+                                const newStatus = statusByLane[this.id];
+                                if (!taskId || !newStatus || $(this).attr('data-drop-disabled') === 'true') {
+                                    return;
+                                }
+
+                                $.when(
+                                    $.post('update_task_order.php', { taskId: taskId, newOrder: 0 }),
+                                    $.post('update_task_status.php', { task_id: taskId, new_status: newStatus })
+                                ).done(function() {
+                                    refreshProjectTab('list');
+                                    refreshProjectTab('kanban');
+                                }).fail(function() {
+                                    alert('Unable to move this task. Please try again.');
+                                    refreshProjectTab('list');
+                                    refreshProjectTab('kanban');
+                                });
+                            });
+                    }
+                }
+            );
+        }
+
+        document.addEventListener('dashboard:task-status-updated', function(event) {
+            if (Number(event.detail?.project_id) === <?= json_encode((int) $project_id) ?>) {
+                refreshProjectTab('kanban');
+            }
+        });
 
         $("#nav-overview").click(function() {
             $("#div-overview").removeClass("d-none");
@@ -3681,6 +4180,7 @@ if (isset($_GET['project'])) {
             $("#nav-kanban").removeClass("active");
             $("#nav-list").removeClass("active");
             $("#nav-overview").addClass("active");
+            refreshProjectTab('overview');
         });
 
         $("#nav-list").click(function() {
@@ -3694,6 +4194,7 @@ if (isset($_GET['project'])) {
             $("#nav-kanban").removeClass("active");
             $("#nav-overview").removeClass("active");
             $("#nav-list").addClass("active");
+            refreshProjectTab('list');
         });
 
 
@@ -3708,6 +4209,7 @@ if (isset($_GET['project'])) {
             $("#nav-overview").removeClass("active");
             $("#nav-list").removeClass("active");
             $("#nav-kanban").addClass("active");
+            refreshProjectTab('kanban');
         });
 
         $("#nav-files").click(function() {
@@ -3721,6 +4223,7 @@ if (isset($_GET['project'])) {
             $("#nav-overview").removeClass("active");
             $("#nav-list").removeClass("active");
             $("#nav-files").addClass("active");
+            refreshProjectTab('files');
         });
 
 
@@ -3735,6 +4238,7 @@ if (isset($_GET['project'])) {
             $("#nav-overview").removeClass("active");
             $("#nav-list").removeClass("active");
             $("#nav-comments").addClass("active");
+            refreshProjectTab('comments');
         });
 
 
@@ -3770,7 +4274,7 @@ if (isset($_GET['project'])) {
         $('#statusFilter').on('change', function() {
             var selectedStatus = $(this).val();
 
-            tablef.column(4).search(selectedStatus).draw(); // Assuming status column is the third column (index 2)
+            tablef.column(5).search(selectedStatus).draw();
         });
 
 
@@ -3966,6 +4470,44 @@ if (isset($_GET['project'])) {
                 .trigger('click')
                 .remove();
         }
+    });
+</script>
+
+<script>
+    $(function() {
+        $(document)
+            .off('.kanbanMotion')
+            .on('dragstart.kanbanMotion', '.card-kanban.tasks[draggable="true"]', function() {
+                this.classList.add('is-dragging');
+            })
+            .on('dragend.kanbanMotion', '.card-kanban.tasks', function() {
+                this.classList.remove('is-dragging');
+                document.querySelectorAll('.task-div.is-drop-target').forEach(function(lane) {
+                    lane.classList.remove('is-drop-target');
+                });
+            })
+            .on('dragenter.kanbanMotion dragover.kanbanMotion', '.task-div', function() {
+                if (this.getAttribute('data-drop-disabled') !== 'true') {
+                    this.classList.add('is-drop-target');
+                }
+            })
+            .on('dragleave.kanbanMotion', '.task-div', function(event) {
+                if (!this.contains(event.relatedTarget)) {
+                    this.classList.remove('is-drop-target');
+                }
+            })
+            .on('drop.kanbanMotion', '.task-div', function() {
+                if (this.getAttribute('data-drop-disabled') === 'true') {
+                    return;
+                }
+
+                var lane = this;
+                lane.classList.remove('is-drop-target');
+                lane.classList.add('is-drop-complete');
+                window.setTimeout(function() {
+                    lane.classList.remove('is-drop-complete');
+                }, 450);
+            });
     });
 </script>
 

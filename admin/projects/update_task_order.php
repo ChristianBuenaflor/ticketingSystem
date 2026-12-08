@@ -11,12 +11,12 @@ if(isset($_POST['taskId'], $_POST['newOrder'])) {
     $taskId = (int) $_POST['taskId'];
     $taskResult = mysqli_query($con, "SELECT project_id FROM projects_task WHERE task_id = $taskId");
     $task = $taskResult ? mysqli_fetch_assoc($taskResult) : null;
-    if (!$task || !canEditProject(
-        $con,
-        (int) $task['project_id'],
-        (string) ($_SESSION['role'] ?? ''),
-        (int) ($_SESSION['user_id'] ?? 0)
-    )) {
+    $userRole = normalizeUserRole((string) ($_SESSION['role'] ?? ''));
+    $userId = (int) ($_SESSION['user_id'] ?? 0);
+    $canAccess = $task && ($userRole === 'head'
+        ? canAccessProject($con, (int) $task['project_id'], $userRole, $userId)
+        : canEditProject($con, (int) $task['project_id'], $userRole, $userId));
+    if (!$canAccess) {
         http_response_code(403);
         exit('Forbidden');
     }

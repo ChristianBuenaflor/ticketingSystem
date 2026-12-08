@@ -34,8 +34,7 @@ function sidebarLinkIsCurrent($href)
 $usersMenuIsActive = sidebarLinkIsCurrent('../users/clients.php')
     || sidebarLinkIsCurrent('../users/admins.php')
     || sidebarPathIsCurrent('../users/list.php');
-$settingsMenuIsActive = sidebarLinkIsCurrent('../settings/my-profile.php')
-    || sidebarLinkIsCurrent('../settings/ticket-category.php');
+$settingsMenuIsActive = sidebarLinkIsCurrent('../settings/my-profile.php');
 
 $query = "SELECT users.email, users.role, users_info.first_name, users_info.last_name
           FROM users
@@ -136,12 +135,6 @@ $accountName = $accountName ?: 'Account name unavailable';
             </li>
             <?php } ?>
 
-            <li class="menu-item<?= sidebarLinkIsCurrent('../evaluations/list.php') ? ' active' : '' ?>">
-              <a href="../evaluations/list.php"<?= sidebarLinkIsCurrent('../evaluations/list.php') ? ' aria-current="page"' : '' ?>>
-                <span class="menu-icon"><i class="ri-survey-line"></i></span>
-                <span class="menu-title">Evaluations</span>
-              </a>
-            </li>
           <?php } ?>
           <!-- END ADMIN / SUPER_ADMIN -->
 
@@ -156,27 +149,15 @@ $accountName = $accountName ?: 'Account name unavailable';
             </a>
             <div class="sub-menu-list">
               <ul>
-                <?php if (isManagementRole($user_role)) { ?>
-                  <li class="menu-item<?= sidebarLinkIsCurrent('../settings/my-profile.php') ? ' active' : '' ?>">
-                    <a href="../settings/my-profile.php"<?= sidebarLinkIsCurrent('../settings/my-profile.php') ? ' aria-current="page"' : '' ?>>
-                      <span class="menu-icon">
-                        <i class="ri-profile-line"></i>
-                      </span>
-                      <span class="menu-title">My Profile</span>
-                    </a>
-                  </li>
-                <?php } ?>
+                <li class="menu-item<?= sidebarLinkIsCurrent('../settings/my-profile.php') ? ' active' : '' ?>">
+                  <a href="../settings/my-profile.php"<?= sidebarLinkIsCurrent('../settings/my-profile.php') ? ' aria-current="page"' : '' ?>>
+                    <span class="menu-icon">
+                      <i class="ri-profile-line"></i>
+                    </span>
+                    <span class="menu-title">My Profile</span>
+                  </a>
+                </li>
 
-                <?php if (isManagementRole($user_role)) { ?>
-                  <li class="menu-item<?= sidebarLinkIsCurrent('../settings/ticket-category.php') ? ' active' : '' ?>">
-                    <a href="../settings/ticket-category.php"<?= sidebarLinkIsCurrent('../settings/ticket-category.php') ? ' aria-current="page"' : '' ?>>
-                      <span class="menu-icon">
-                        <i class="ri-list-indefinite"></i>
-                      </span>
-                      <span class="menu-title">Ticket Category</span>
-                    </a>
-                  </li>
-                <?php } ?>
               </ul>
             </div>
           </li>

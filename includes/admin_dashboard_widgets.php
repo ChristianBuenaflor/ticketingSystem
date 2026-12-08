@@ -22,12 +22,6 @@ $isAdminDashboard = isManagementRole($user_role);
       <strong><?= number_format($dashboardCounts['projects']) ?></strong>
       <span class="metric-caption"><?= $isAdminDashboard ? 'Across your workspace' : 'Shared with you' ?></span>
     </a>
-    <a class="dashboard-metric metric-tickets" href="<?= htmlspecialchars($dashboardLinks['tickets'], ENT_QUOTES, 'UTF-8') ?>">
-      <span class="metric-icon"><i class="ri-customer-service-2-line" aria-hidden="true"></i></span>
-      <span class="metric-label"><?= $isAdminDashboard ? 'All tickets' : 'My tickets' ?></span>
-      <strong><?= number_format($dashboardCounts['tickets']) ?></strong>
-      <span class="metric-caption"><?= $isAdminDashboard ? 'Support requests received' : 'Owned or assigned to you' ?></span>
-    </a>
     <?php if ($isAdminDashboard) { ?>
       <a class="dashboard-metric metric-clients" href="<?= htmlspecialchars($dashboardLinks['clerk'], ENT_QUOTES, 'UTF-8') ?>">
         <span class="metric-icon"><i class="ri-group-line" aria-hidden="true"></i></span>
@@ -89,15 +83,11 @@ $isAdminDashboard = isManagementRole($user_role);
       </div>
       <div class="quick-access-links">
         <a href="<?= htmlspecialchars($dashboardLinks['projects'], ENT_QUOTES, 'UTF-8') ?>"><i class="ri-folder-3-line" aria-hidden="true"></i><span>Projects</span><i class="ri-arrow-right-line quick-arrow" aria-hidden="true"></i></a>
-        <a href="<?= htmlspecialchars($dashboardLinks['tickets'], ENT_QUOTES, 'UTF-8') ?>"><i class="ri-customer-service-2-line" aria-hidden="true"></i><span>Tickets</span><i class="ri-arrow-right-line quick-arrow" aria-hidden="true"></i></a>
         <?php if ($isAdminDashboard) { ?>
           <a href="<?= htmlspecialchars($dashboardLinks['clerk'], ENT_QUOTES, 'UTF-8') ?>"><i class="ri-group-line" aria-hidden="true"></i><span>Clerks</span><i class="ri-arrow-right-line quick-arrow" aria-hidden="true"></i></a>
           <a href="<?= htmlspecialchars($dashboardLinks['admin'], ENT_QUOTES, 'UTF-8') ?>"><i class="ri-admin-line" aria-hidden="true"></i><span>Admins</span><i class="ri-arrow-right-line quick-arrow" aria-hidden="true"></i></a>
           <a href="<?= htmlspecialchars($dashboardLinks['director'], ENT_QUOTES, 'UTF-8') ?>"><i class="ri-user-settings-line" aria-hidden="true"></i><span>Directors</span><i class="ri-arrow-right-line quick-arrow" aria-hidden="true"></i></a>
           <a href="<?= htmlspecialchars($dashboardLinks['head'], ENT_QUOTES, 'UTF-8') ?>"><i class="ri-user-settings-line" aria-hidden="true"></i><span>Heads</span><i class="ri-arrow-right-line quick-arrow" aria-hidden="true"></i></a>
-        <?php } ?>
-        <?php if ($isAdminDashboard) { ?>
-          <a href="<?= htmlspecialchars($dashboardLinks['categories'], ENT_QUOTES, 'UTF-8') ?>"><i class="ri-settings-3-line" aria-hidden="true"></i><span>Ticket categories</span><i class="ri-arrow-right-line quick-arrow" aria-hidden="true"></i></a>
         <?php } ?>
         <?php if (!$isAdminDashboard) { ?>
           <a href="<?= htmlspecialchars($dashboardLinks['profile'], ENT_QUOTES, 'UTF-8') ?>"><i class="ri-user-settings-line" aria-hidden="true"></i><span>My profile</span><i class="ri-arrow-right-line quick-arrow" aria-hidden="true"></i></a>

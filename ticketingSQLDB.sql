@@ -167,7 +167,8 @@ CREATE TABLE `projects` (
   `files` varchar(200) NOT NULL,
   `status` varchar(50) NOT NULL,
   `owner_user_id` int(11) DEFAULT NULL,
-  `assignee_user_id` int(11) DEFAULT NULL
+  `assignee_user_id` int(11) DEFAULT NULL,
+  `date_created` varchar(50) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --

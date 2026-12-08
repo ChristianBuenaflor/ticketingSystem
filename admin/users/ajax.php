@@ -147,7 +147,7 @@ if ($result) {
                               VALUES ('$last_id', '$last_name', '$first_name', '$phone')";
     $usersInfoResult = mysqli_query($con, $usersInfoQuery);
     $new_email = $email_address;
-    $subject = 'Your Ticketing System account is ready';
+    $subject = 'Your ' . ucfirst($user_type) . ' account is ready';
     $loginUrl = getenv('TICKETING_LOGIN_URL') ?: 'https://ticketing.slarenasitsolutions.com/index.php';
     $message = '<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;color:#333">'
         . '<h2>Welcome to the BulSU CICT Ticketing System, ' . htmlspecialchars($first_name, ENT_QUOTES, 'UTF-8') . '!</h2>'

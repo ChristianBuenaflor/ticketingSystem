@@ -8,7 +8,8 @@ if (empty($_SESSION['csrf_token'])) {
 $csrf_token = $_SESSION['csrf_token'];
 
 if (!empty($_SESSION['logged_in'])) {
-    if (!isManagementRole((string) ($_SESSION['role'] ?? ''))) {
+    $role = normalizeUserRole((string) ($_SESSION['role'] ?? ''));
+    if (!isManagementRole($role) && $role !== 'clerk') {
         header("location:../dashboard/dashboard.php");
         exit;
     }
@@ -268,6 +269,214 @@ $stmtPf->close();
             color: darkslategray;
 
         }
+
+        #my-profile {
+            margin: 24px auto;
+            max-width: 1100px;
+            width: 100%;
+        }
+
+        .profile-page-heading {
+            margin-bottom: 18px;
+        }
+
+        .profile-page-heading h1 {
+            color: #17292c;
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin: 0 0 4px;
+        }
+
+        .profile-page-heading p {
+            color: #647779;
+            margin: 0;
+        }
+
+        #my-profile .profile {
+            background: linear-gradient(120deg, #17292c, #3a151b);
+            border-radius: 14px;
+            box-shadow: 0 8px 24px rgb(23 41 44 / 12%);
+            height: auto;
+            margin: 0;
+            min-height: 180px;
+            padding: 20px;
+        }
+
+        #my-profile .profile > .col {
+            align-items: center !important;
+            flex-wrap: wrap;
+        }
+
+        #my-profile .profile > .col > .col-3 {
+            flex: 1 1 220px;
+            min-width: 190px;
+        }
+
+        #my-profile .profile > .col > .col {
+            flex: 1 1 160px;
+            min-width: 150px;
+        }
+
+        #my-profile .profile-picture img {
+            border: 3px solid rgb(255 255 255 / 75%);
+            height: 104px;
+            width: 104px;
+        }
+
+        #my-profile .profile-nav {
+            margin: 18px 0;
+        }
+
+        #my-profile .profile-nav .navbar {
+            background: #fff;
+            border: 1px solid #e6e9e7;
+            border-radius: 12px;
+            overflow-x: auto;
+        }
+
+        #my-profile .profile-tabs {
+            flex-direction: row;
+            flex-wrap: nowrap;
+            min-width: max-content;
+            padding: 0 10px;
+        }
+
+        #my-profile .profile-tabs .nav-link {
+            background: transparent;
+            border: 0;
+            border-bottom: 3px solid transparent;
+            color: #647779;
+            cursor: pointer;
+            font-weight: 600;
+            min-height: 48px;
+            padding: 12px 16px;
+        }
+
+        #my-profile .profile-tabs .nav-link.active {
+            border-bottom-color: #a60212;
+            color: #7d0711;
+        }
+
+        #my-profile .tabs .card {
+            border: 1px solid #e6e9e7 !important;
+            border-radius: 14px;
+            box-shadow: 0 6px 22px rgb(23 41 44 / 7%);
+            overflow: hidden;
+        }
+
+        #my-profile .tabs .card-header {
+            background: #fff;
+            padding: 20px 24px;
+        }
+
+        #my-profile .tabs .card-header h5 {
+            color: #17292c;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+
+        #my-profile .tabs .card-body {
+            padding: 8px 24px 20px;
+        }
+
+        #my-profile .tabs .card-body > .row {
+            align-items: center;
+            border-bottom: 1px solid #edf0ef;
+            margin: 0;
+            padding: 14px 0;
+        }
+
+        #my-profile .tabs .card-body > .row:last-child {
+            border-bottom: 0;
+        }
+
+        #my-profile .tabs .card-body label {
+            color: #34494b;
+            font-size: .875rem;
+            font-weight: 600;
+            padding-left: 0;
+        }
+
+        #my-profile .tabs .card-body .form-control {
+            background-color: #fbfcfb;
+            border: 1px solid #dfe5e3;
+            border-radius: 8px;
+            min-height: 42px;
+            padding: 9px 12px;
+        }
+
+        #my-profile .tabs .card-body .form-control:focus {
+            background: #fff;
+            border-color: #9c7277;
+            box-shadow: 0 0 0 .2rem rgb(166 2 18 / 12%);
+        }
+
+        #my-profile .password-toggle {
+            align-items: center;
+            background: #fbfcfb;
+            border: 1px solid #dfe5e3;
+            border-left: 0;
+            color: #526669;
+            display: inline-flex;
+            justify-content: center;
+            min-width: 44px;
+        }
+
+        #my-profile .password-toggle:focus-visible {
+            outline: 3px solid #a60212;
+            outline-offset: 2px;
+            z-index: 2;
+        }
+
+        #my-profile .save-profile {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        #my-profile #saveBtn {
+            background: #a60212;
+            border-color: #a60212;
+            border-radius: 8px;
+            min-height: 44px;
+            min-width: 120px;
+        }
+
+        #my-profile #saveBtn:hover {
+            background: #7d0711;
+            border-color: #7d0711;
+        }
+
+        @media (max-width: 575.98px) {
+            #my-profile {
+                margin: 16px auto;
+            }
+
+            #my-profile .profile {
+                padding: 16px;
+            }
+
+            #my-profile .profile > .col > .col-3,
+            #my-profile .profile > .col > .col {
+                flex-basis: 100%;
+                min-width: 0;
+                padding-left: 0 !important;
+            }
+
+            #my-profile .tabs .card-header,
+            #my-profile .tabs .card-body {
+                padding-left: 16px;
+                padding-right: 16px;
+            }
+
+            #my-profile .tabs .card-body > .row > .col-3 {
+                margin-bottom: 6px;
+                width: 100%;
+            }
+
+            #my-profile .tabs .card-body > .row > .col:not(.d-flex) {
+                width: 100%;
+            }
+        }
     </style>
 
 </head>
@@ -287,13 +496,17 @@ $stmtPf->close();
 
 
                 <div id="my-profile">
+                    <header class="profile-page-heading">
+                        <h1>My Profile</h1>
+                        <p>Manage your personal information and account access.</p>
+                    </header>
                     <!-- form -->
-                    <form id="update-my-profile" autocomplete="off" enctype="multipart/form-data">
+                    <form id="update-my-profile" autocomplete="off" enctype="multipart/form-data" novalidate>
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token, ENT_QUOTES, 'UTF-8') ?>">
                         <div class="refresh-my-profile">
                             <div class="row profile d-flex">
                                 <div class="col d-flex align-items-start gap-4">
-                                    <button type="button" id="updateProfile" class="btn mt-2"><i class="ri-camera-fill"></i></button>
+                                    <button type="button" id="updateProfile" class="btn mt-2" aria-label="Change profile picture" title="Change profile picture"><i class="ri-camera-fill" aria-hidden="true"></i></button>
                                     <input name="profile_picture" type="file" id="profile-change" accept="image/*" style="display: none;">
                                     <div class="text-center mt-3" style="max-width:200px">
                                         <div class="profile-picture mb-2">
@@ -415,24 +628,21 @@ $stmtPf->close();
 
                             </div>
                         </div>
-                        <div class="row">
-                            <nav class="navbar navbar-expand-lg bg-body-secondary" style="padding:0">
-                                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-                                    <span class="navbar-toggler-icon"></span>
-                                </button>
-                                <div class="collapse navbar-collapse" id="navbarNav">
-                                    <ul class="navbar-nav gap-1">
+                        <div class="row profile-nav">
+                            <nav class="navbar" aria-label="Profile sections">
+                                <div class="navbar-collapse">
+                                    <ul class="navbar-nav profile-tabs" role="tablist">
                                         <li class="nav-item">
-                                            <a id="nav-general" class="nav-link active" aria-current="page">General Info</a>
+                                            <button type="button" id="nav-general" class="nav-link active" role="tab" aria-selected="true" aria-controls="div-general" data-profile-tab="general">General Info</button>
                                         </li>
                                         <li class="nav-item">
-                                            <a id="nav-company" class="nav-link">Company</a>
+                                            <button type="button" id="nav-company" class="nav-link" role="tab" aria-selected="false" aria-controls="div-company" data-profile-tab="company">Company</button>
                                         </li>
                                         <li class="nav-item">
-                                            <a id="nav-social" class="nav-link">Social Links</a>
+                                            <button type="button" id="nav-social" class="nav-link" role="tab" aria-selected="false" aria-controls="div-social" data-profile-tab="social">Social Links</button>
                                         </li>
                                         <li class="nav-item">
-                                            <a id="nav-account" class="nav-link">Account Settings</a>
+                                            <button type="button" id="nav-account" class="nav-link" role="tab" aria-selected="false" aria-controls="div-account" data-profile-tab="account">Account Settings</button>
                                         </li>
                                     </ul>
                                 </div>
@@ -444,7 +654,7 @@ $stmtPf->close();
 
 
                         <!-- General info -->
-                        <div class="row tabs" id="div-general">
+                        <div class="row tabs" id="div-general" role="tabpanel" aria-labelledby="nav-general">
                             <div class="card" style="border: 0;">
                                 <div class="card-header">
                                     <h5>General Info</h5>
@@ -452,53 +662,53 @@ $stmtPf->close();
                                 <div class="card-body">
                                     <div class="row" style="padding-top:0">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>First name</label>
+                                            <label for="profile-first-name">First name <span aria-hidden="true">*</span></label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $first_name ?>" name="first_name" required autocomplete="off" maxlength="50" placeholder="First name" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-first-name" value="<?= $first_name ?>" name="first_name" required autocomplete="given-name" maxlength="50" placeholder="First name" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Last name</label>
+                                            <label for="profile-last-name">Last name <span aria-hidden="true">*</span></label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $last_name ?>" name="last_name" required autocomplete="off" maxlength="50" placeholder="Last name" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-last-name" value="<?= $last_name ?>" name="last_name" required autocomplete="family-name" maxlength="50" placeholder="Last name" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Phone</label>
+                                            <label for="profile-phone">Phone</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $phone ?>" name="phone" autocomplete="off" maxlength="15" placeholder="Phone" class="form-control form-control-sm focus-ring focus-ring-light" type="text" oninput="this.value = this.value.replace(/[^ -+0-9]/g, '')">
+                                            <input id="profile-phone" value="<?= $phone ?>" name="phone" autocomplete="tel" maxlength="15" placeholder="Phone" class="form-control form-control-sm focus-ring focus-ring-light" type="text" oninput="this.value = this.value.replace(/[^ -+0-9]/g, '')">
                                         </div>
                                     </div>
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Clientele</label>
+                                            <label for="profile-clientele">Clientele</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $clientele ?>" name="clientele" required autocomplete="off" maxlength="50" placeholder="" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-clientele" value="<?= $clientele ?>" name="clientele" autocomplete="off" maxlength="50" placeholder="Clientele" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Skype</label>
+                                            <label for="profile-skype">Skype</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $skype ?>" name="skype" autocomplete="off" placeholder="Skype" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-skype" value="<?= $skype ?>" name="skype" autocomplete="off" placeholder="Skype" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Job title</label>
+                                            <label for="profile-job-title">Job title</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $job_title ?>" name="job_title" autocomplete="off" placeholder="Job title" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-job-title" value="<?= $job_title ?>" name="job_title" autocomplete="off" placeholder="Job title" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
@@ -513,7 +723,7 @@ $stmtPf->close();
                                                         } ?> type="radio" name="gender" value="male">&nbsp;Male
                                             </label>
                                             <label class="d-flex align-items-center" style="padding:0">
-                                                <input <?php if ($gender != 'male') {
+                                                <input <?php if ($gender == 'female') {
                                                             echo 'checked';
                                                         } ?> class="form-radio" type="radio" name="gender" value="female">&nbsp;Female
                                             </label>
@@ -530,7 +740,7 @@ $stmtPf->close();
 
 
                         <!-- Company -->
-                        <div class="row tabs d-none" id="div-company">
+                        <div class="row tabs d-none" id="div-company" role="tabpanel" aria-labelledby="nav-company">
                             <div class="card" style="border: 0;">
                                 <div class="card-header">
                                     <h5>Client info</h5>
@@ -538,82 +748,82 @@ $stmtPf->close();
                                 <div class="card-body">
                                     <div class="row" style="padding-top:0">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Company Name</label>
+                                            <label for="profile-company">Company Name</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $company_name ?>" name="company_name" autocomplete="off" placeholder="Company Name" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-company" value="<?= $company_name ?>" name="company_name" autocomplete="off" placeholder="Company Name" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex align-self-start">
-                                            <label>Address</label>
+                                            <label for="profile-address">Address</label>
                                         </div>
                                         <div class="col">
-                                            <textarea name="address" autocomplete="off" placeholder="Address" cols="30" rows="3" class="form-control form-control-sm focus-ring focus-ring-light"><?= $address ?></textarea>
+                                            <textarea id="profile-address" name="address" autocomplete="off" placeholder="Address" cols="30" rows="3" class="form-control form-control-sm focus-ring focus-ring-light"><?= $address ?></textarea>
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>City</label>
+                                            <label for="profile-city">City</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $city ?>" name="city" autocomplete="off" placeholder="City" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-city" value="<?= $city ?>" name="city" autocomplete="off" placeholder="City" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>State</label>
+                                            <label for="profile-state">State</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $state ?>" name="state" autocomplete="off" placeholder="State" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-state" value="<?= $state ?>" name="state" autocomplete="off" placeholder="State" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Zip</label>
+                                            <label for="profile-zip">Zip</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $zip ?>" name="zip" autocomplete="off" placeholder="Zip" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-zip" value="<?= $zip ?>" name="zip" autocomplete="off" placeholder="Zip" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Country</label>
+                                            <label for="profile-country">Country</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $country ?>" name="country" autocomplete="off" placeholder="Country" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-country" value="<?= $country ?>" name="country" autocomplete="off" placeholder="Country" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Phone</label>
+                                            <label for="profile-company-phone">Phone</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $c_phone ?>" name="c_phone" autocomplete="off" placeholder="Phone" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-company-phone" value="<?= $c_phone ?>" name="c_phone" autocomplete="off" placeholder="Phone" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Website</label>
+                                            <label for="profile-website">Website</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $website ?>" name="website" autocomplete="off" placeholder="Website" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-website" value="<?= $website ?>" name="website" autocomplete="off" placeholder="Website" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>VAT Number</label>
+                                            <label for="profile-vat">VAT Number</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $vat_number ?>" name="vat_number" autocomplete="off" placeholder="VAT Number" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-vat" value="<?= $vat_number ?>" name="vat_number" autocomplete="off" placeholder="VAT Number" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
@@ -630,7 +840,7 @@ $stmtPf->close();
 
 
                         <!-- Social Links -->
-                        <div class="row tabs d-none" id="div-social">
+                        <div class="row tabs d-none" id="div-social" role="tabpanel" aria-labelledby="nav-social">
                             <div class="card" style="border: 0;">
                                 <div class="card-header">
                                     <h5>Social Links</h5>
@@ -638,75 +848,75 @@ $stmtPf->close();
                                 <div class="card-body">
                                     <div class="row" style="padding-top:0">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Telegram 1</label>
+                                            <label for="profile-telegram-1">Telegram 1</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $telegram_1 ?>" name="telegram_1" autocomplete="off" placeholder="Name of Telegram" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-telegram-1" value="<?= $telegram_1 ?>" name="telegram_1" autocomplete="off" placeholder="Name of Telegram" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Telegram Link 1</label>
+                                            <label for="profile-telegram-link-1">Telegram Link 1</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $telegram_link_1 ?>" name="telegram_link_1" autocomplete="off" placeholder="https://telegram.me/++" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-telegram-link-1" value="<?= $telegram_link_1 ?>" name="telegram_link_1" autocomplete="off" placeholder="https://telegram.me/++" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Telegram 2</label>
+                                            <label for="profile-telegram-2">Telegram 2</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $telegram_2 ?>" name="telegram_2" autocomplete="off" placeholder="Name of Telegram" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-telegram-2" value="<?= $telegram_2 ?>" name="telegram_2" autocomplete="off" placeholder="Name of Telegram" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Telegram Link 2</label>
+                                            <label for="profile-telegram-link-2">Telegram Link 2</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $telegram_link_2 ?>" name="telegram_link_2" autocomplete="off" placeholder="https://telegram.me/++" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
-                                        </div>
-                                    </div>
-
-
-                                    <div class="row">
-                                        <div class="col-3 align-items-center d-flex">
-                                            <label>Pinterest</label>
-                                        </div>
-                                        <div class="col">
-                                            <input value="<?= $pinterest ?>" name="pinterest" autocomplete="off" placeholder="https://www.pinterest.com/" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
-                                        </div>
-                                    </div>
-
-                                    <div class="row">
-                                        <div class="col-3 align-items-center d-flex">
-                                            <label>Instagram</label>
-                                        </div>
-                                        <div class="col">
-                                            <input value="<?= $instagram ?>" name="instagram" autocomplete="off" placeholder="https://instagram.com/" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
-                                        </div>
-                                    </div>
-
-                                    <div class="row">
-                                        <div class="col-3 align-items-center d-flex">
-                                            <label>Github</label>
-                                        </div>
-                                        <div class="col">
-                                            <input value="<?= $github ?>" name="github" autocomplete="off" placeholder="https://github.com/" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-telegram-link-2" value="<?= $telegram_link_2 ?>" name="telegram_link_2" autocomplete="off" placeholder="https://telegram.me/++" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Tumblr</label>
+                                            <label for="profile-pinterest">Pinterest</label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $tumbir ?>" name="tumbir" autocomplete="off" placeholder="https://tumblr.com/" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                            <input id="profile-pinterest" value="<?= $pinterest ?>" name="pinterest" autocomplete="off" placeholder="https://www.pinterest.com/" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-3 align-items-center d-flex">
+                                            <label for="profile-instagram">Instagram</label>
+                                        </div>
+                                        <div class="col">
+                                            <input id="profile-instagram" value="<?= $instagram ?>" name="instagram" autocomplete="off" placeholder="https://instagram.com/" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-3 align-items-center d-flex">
+                                            <label for="profile-github">Github</label>
+                                        </div>
+                                        <div class="col">
+                                            <input id="profile-github" value="<?= $github ?>" name="github" autocomplete="off" placeholder="https://github.com/" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
+                                        </div>
+                                    </div>
+
+
+                                    <div class="row">
+                                        <div class="col-3 align-items-center d-flex">
+                                            <label for="profile-tumblr">Tumblr</label>
+                                        </div>
+                                        <div class="col">
+                                            <input id="profile-tumblr" value="<?= $tumbir ?>" name="tumbir" autocomplete="off" placeholder="https://tumblr.com/" class="form-control form-control-sm focus-ring focus-ring-light" type="text">
                                         </div>
                                     </div>
 
@@ -724,7 +934,7 @@ $stmtPf->close();
 
 
                         <!-- Account Settings -->
-                        <div class="row tabs d-none" id="div-account">
+                        <div class="row tabs d-none" id="div-account" role="tabpanel" aria-labelledby="nav-account">
                             <div class="card" style="border: 0;">
                                 <div class="card-header">
                                     <h5>Account Settings</h5>
@@ -732,12 +942,14 @@ $stmtPf->close();
                                 <div class="card-body">
                                     <div class="row" style="padding-top:0">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label>Email</label>
+                                            <label for="profile-email">Email address <span aria-hidden="true">*</span></label>
                                         </div>
                                         <div class="col">
-                                            <input value="<?= $email ?>" name="email" autocomplete="off" placeholder="Email" class="form-control form-control-sm focus-ring focus-ring-light" type="email">
+                                            <input id="profile-email" value="<?= $email ?>" name="email" required autocomplete="email" placeholder="Email address" class="form-control form-control-sm focus-ring focus-ring-light" type="email">
+                                            <small class="text-muted">Used for account recovery and password resets.</small>
                                         </div>
                                         <div class="email-verification d-none col d-flex align-items-start">
+                                            <label class="visually-hidden" for="email_verification">Verification code</label>
                                             <input style="width:200px" name="email_verification" id="email_verification" autocomplete="off" autofocus placeholder="Verification Code" class="me-2 form-control form-control-sm focus-ring focus-ring-light" type="text">
                                             <span style="padding:0px 12px; line-height:1em; margin:0" class="verification-alert alert alert-warning text-center"><i class="ri-error-warning-fill"></i> Verification code has sent<br>to your email</span>
                                         </div>
@@ -751,10 +963,13 @@ $stmtPf->close();
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label class="me-2">Password</label><span id="password-invalid" class="d-none" style="color:darkred; font-weight:1000" id="passnotsame">*PASSWORD INVALID!</span>
+                                            <label for="password" class="me-2">Password</label><span id="password-invalid" class="d-none" style="color:darkred; font-weight:1000">*PASSWORD INVALID!</span>
                                         </div>
                                         <div class="col">
-                                            <input name="password" id="password" placeholder="Password" class="form-control form-control-sm focus-ring focus-ring-light" type="password">
+                                            <div class="input-group">
+                                                <input name="password" id="password" placeholder="New password" autocomplete="new-password" class="form-control form-control-sm focus-ring focus-ring-light" type="password">
+                                                <button type="button" class="btn password-toggle" data-password-target="password" aria-label="Show password" aria-pressed="false"><i class="ri-eye-line" aria-hidden="true"></i></button>
+                                            </div>
                                             <div class="password-validation d-none" style="font-weight: 1000;">
                                                 <b>Password must contain</b><span>: </span>
                                                 <span class="validate-8">Atleast 8 characters</span><span>, </span>
@@ -767,10 +982,13 @@ $stmtPf->close();
 
                                     <div class="row">
                                         <div class="col-3 align-items-center d-flex">
-                                            <label class="me-2">Retype password</label><span class="d-none password-re-enter" style="color:darkred; font-weight:1000" id="reenterpass">*RE ENTER PASSWORD!</span><span class="d-none password-not-same" style="color:darkred; font-weight:1000" id="passnotsame">*PASSWORD NOT SAME!</span>
+                                            <label for="retype-password" class="me-2">Retype password</label><span class="d-none password-re-enter" style="color:darkred; font-weight:1000" id="reenterpass">*RE ENTER PASSWORD!</span><span class="d-none password-not-same" style="color:darkred; font-weight:1000" id="passnotsame">*PASSWORD NOT SAME!</span>
                                         </div>
                                         <div class="col">
-                                            <input name="retype_password" id="retype-password" placeholder="Retype password" class="form-control form-control-sm focus-ring focus-ring-light" type="password">
+                                            <div class="input-group">
+                                                <input name="retype_password" id="retype-password" placeholder="Retype new password" autocomplete="new-password" class="form-control form-control-sm focus-ring focus-ring-light" type="password">
+                                                <button type="button" class="btn password-toggle" data-password-target="retype-password" aria-label="Show password" aria-pressed="false"><i class="ri-eye-line" aria-hidden="true"></i></button>
+                                            </div>
                                             <div class="re-password-validation d-none" style="font-weight: 1000;">
                                                 <b>Password must contain</b><span>: </span>
                                                 <span class="re-validate-8">Atleast 8 characters</span><span>, </span>
@@ -798,6 +1016,7 @@ $stmtPf->close();
 
                         <!-- save button -->
                         <div class="save-profile mt-3 mb-5">
+                            <div id="profile-save-feedback" class="alert d-none me-3 mb-0" role="status" aria-live="polite"></div>
                             <button id="saveBtn" type="submit" class="btn btn-primary"><i class="ri-checkbox-circle-fill"></i> Save</button>
                         </div>
 
@@ -807,17 +1026,6 @@ $stmtPf->close();
 
 
                 </div>
-
-
-
-
-
-
-
-
-
-
-
 
             </main>
 
@@ -829,6 +1037,19 @@ $stmtPf->close();
 
     <!-- partial -->
 
+    <div class="modal fade" id="passwordChangedModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-labelledby="passwordChangedModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="passwordChangedModalLabel">Password changed</h2>
+                </div>
+                <div class="modal-body">Your password was updated. Sign in again with your new password.</div>
+                <div class="modal-footer">
+                    <a class="btn btn-primary" href="../logout.php">Sign in again</a>
+                </div>
+            </div>
+        </div>
+    </div>
 
 
 
@@ -1023,14 +1244,24 @@ $stmtPf->close();
 <script>
     $(document).ready(function() {
         $('#update-my-profile').submit(function(event) {
-            // Prevent default form submission
             event.preventDefault();
+
+            const requiredFields = [
+                { field: this.elements.first_name, tab: '#nav-general' },
+                { field: this.elements.last_name, tab: '#nav-general' },
+                { field: this.elements.email, tab: '#nav-account' }
+            ];
+            for (const item of requiredFields) {
+                if (!item.field.checkValidity()) {
+                    $(item.tab).trigger('click');
+                    item.field.reportValidity();
+                    return;
+                }
+            }
 
             var btn = $('#saveBtn');
             btn.html('<i class="ri-loader-2-line"></i> Loading').attr('disabled', true);
-            setTimeout(function() {
-                btn.html('<i class="ri-checkbox-circle-fill"></i> Save').attr('disabled', false);
-            }, 5000);
+            $('#profile-save-feedback').addClass('d-none').removeClass('alert-success alert-danger').text('');
 
             const toastLiveExample = document.getElementById('liveToast')
 
@@ -1050,12 +1281,12 @@ $stmtPf->close();
                 data: formData,
                 processData: false,
                 contentType: false,
+                dataType: 'json',
                 success: function(response) {
 
-                    var res = jQuery.parseJSON(response);
-
-
+                    var res = response;
                     if (res.status == 100) {
+                        $('#profile-save-feedback').removeClass('d-none alert-danger').addClass('alert-success').text('Profile updated successfully.');
 
                         $('.email-invalid').addClass('d-none');
                         $('.email-exist').addClass('d-none');
@@ -1068,6 +1299,11 @@ $stmtPf->close();
                         $('#email_verification').val('');
                         $('#password').val('');
                         $('#retype-password').val('');
+
+                        if (res.password_changed) {
+                            bootstrap.Modal.getOrCreateInstance(document.getElementById('passwordChangedModal')).show();
+                            return;
+                        }
 
                         setTimeout(showToast, 100);
                         $('.refresh-my-profile').load("my-profile.php .refresh-my-profile", function() {
@@ -1130,6 +1366,7 @@ $stmtPf->close();
                         }, 100);
                     } else if (res.status == 102) {
                         $('.password-not-same').addClass('d-none');
+                        $('#profile-save-feedback').removeClass('d-none alert-success').addClass('alert-danger').text('Password does not meet the requirements shown below.');
                     } else if (res.status == 103) {
 
                         $('.email-invalid').addClass('d-none');
@@ -1148,11 +1385,20 @@ $stmtPf->close();
                         setTimeout(function() {
                             $('.password-not-same').removeClass('d-none');
                         }, 100);
+                    } else if (res.status == 105) {
+                        $('#profile-save-feedback').removeClass('d-none alert-success').addClass('alert-danger').text(res.message || 'Enter your first and last name.');
+                    } else {
+                        $('#profile-save-feedback').removeClass('d-none alert-success').addClass('alert-danger').text(res.message || 'Unable to save your profile.');
                     }
                 },
-                error: function(xhr, status, error) {
-                    // Handle error
-                    alert('Error saving ticket: ' + error);
+                error: function(xhr) {
+                    const message = xhr.responseJSON && xhr.responseJSON.message
+                        ? xhr.responseJSON.message
+                        : 'Unable to save your profile. Please try again.';
+                    $('#profile-save-feedback').removeClass('d-none alert-success').addClass('alert-danger').text(message);
+                },
+                complete: function() {
+                    btn.html('<i class="ri-checkbox-circle-fill"></i> Save').attr('disabled', false);
                 }
             });
         });
@@ -1169,49 +1415,21 @@ $stmtPf->close();
 <script>
     $(document).ready(function() {
 
-
-        $("#nav-general").click(function() {
-            $("#div-company").addClass("d-none");
-            $("#div-general").removeClass("d-none");
-            $("#div-social").addClass("d-none");
-            $("#div-account").addClass("d-none");
-            $("#nav-account").removeClass("active");
-            $("#nav-social").removeClass("active");
-            $("#nav-company").removeClass("active");
-            $("#nav-general").addClass("active");
+        $('.profile-tabs [data-profile-tab]').on('click', function() {
+            const tab = $(this).data('profile-tab');
+            $('.profile-tabs [data-profile-tab]').removeClass('active').attr('aria-selected', 'false');
+            $(this).addClass('active').attr('aria-selected', 'true');
+            $('.tabs').addClass('d-none');
+            $('#div-' + tab).removeClass('d-none');
         });
 
-        $("#nav-company").click(function() {
-            $("#div-company").removeClass("d-none");
-            $("#div-general").addClass("d-none");
-            $("#div-social").addClass("d-none");
-            $("#div-account").addClass("d-none");
-            $("#nav-account").removeClass("active");
-            $("#nav-company").addClass("active");
-            $("#nav-social").removeClass("active");
-            $("#nav-general").removeClass("active");
-        });
-
-        $("#nav-social").click(function() {
-            $("#div-social").removeClass("d-none");
-            $("#div-company").addClass("d-none");
-            $("#div-general").addClass("d-none");
-            $("#div-account").addClass("d-none");
-            $("#nav-account").removeClass("active");
-            $("#nav-company").removeClass("active");
-            $("#nav-general").removeClass("active");
-            $("#nav-social").addClass("active");
-        });
-
-        $("#nav-account").click(function() {
-            $("#div-account").removeClass("d-none");
-            $("#div-social").addClass("d-none");
-            $("#div-company").addClass("d-none");
-            $("#div-general").addClass("d-none");
-            $("#nav-company").removeClass("active");
-            $("#nav-general").removeClass("active");
-            $("#nav-social").removeClass("active");
-            $("#nav-account").addClass("active");
+        $('.password-toggle').on('click', function() {
+            const input = document.getElementById($(this).data('password-target'));
+            const showingPassword = input.type === 'password';
+            input.type = showingPassword ? 'text' : 'password';
+            $(this).attr('aria-pressed', showingPassword ? 'true' : 'false')
+                .attr('aria-label', showingPassword ? 'Hide password' : 'Show password')
+                .find('i').toggleClass('ri-eye-line', !showingPassword).toggleClass('ri-eye-off-line', showingPassword);
         });
 
 
