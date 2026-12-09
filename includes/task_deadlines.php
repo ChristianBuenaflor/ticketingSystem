@@ -1,7 +1,8 @@
 <?php
 
-function getTaskDeadlineStatus(string $deadline): string
+function getTaskDeadlineStatus(string $deadline, ?int &$hoursRemaining = null): string
 {
+    $hoursRemaining = null;
     $deadline = trim($deadline);
     if ($deadline === '') {
         return '';
@@ -34,5 +35,10 @@ function getTaskDeadlineStatus(string $deadline): string
         return 'overdue';
     }
 
-    return $secondsUntilDue <= 86400 ? 'due-soon' : '';
+    if ($secondsUntilDue <= 86400) {
+        $hoursRemaining = (int) ceil($secondsUntilDue / 3600);
+        return 'due-soon';
+    }
+
+    return '';
 }

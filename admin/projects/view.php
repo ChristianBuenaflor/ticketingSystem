@@ -853,7 +853,7 @@ if (isset($_GET['project'])) {
                                         $task_status = $row['status'];
                                         $task_startDate = $row['start_date'];
                                         $task_deadline = $row['deadline'];
-                                        $task_deadline_status = getTaskDeadlineStatus((string) $task_deadline);
+                                        $task_deadline_status = getTaskDeadlineStatus((string) $task_deadline, $task_deadline_hours);
                                         $task_files = $row['files'];
 
 
@@ -916,7 +916,7 @@ if (isset($_GET['project'])) {
                                             <td>
                                                 <?php if ($task_deadline_status !== '') { ?>
                                                     <span class="task-deadline-badge task-deadline-<?= $task_deadline_status ?>">
-                                                        <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : 'Due within 24 hours: ' ?><?= htmlspecialchars((string) $task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                        <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : 'Due within ' . $task_deadline_hours . ' hour' . ($task_deadline_hours === 1 ? '' : 's') . ': ' ?><?= htmlspecialchars((string) $task_deadline, ENT_QUOTES, 'UTF-8') ?>
                                                     </span>
                                                 <?php } else { ?>
                                                     <?= htmlspecialchars((string) $task_deadline, ENT_QUOTES, 'UTF-8') ?>
@@ -999,7 +999,7 @@ if (isset($_GET['project'])) {
                                             $profiles_type = $row['profile_type'];
                                             $profiles = $row['profile'];
                                             $task_deadline = trim((string) ($row['deadline'] ?? ''));
-                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline);
+                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline, $task_deadline_hours);
                                             $task_last_moved = $lastMovedByTask[(int) $row['task_id']] ?? "";
                                             if (empty($profiles)) {
                                                 $profiles = file_get_contents('images/Default_pfp.png');
@@ -1015,7 +1015,7 @@ if (isset($_GET['project'])) {
                                                 <?php if ($task_deadline !== '') { ?>
                                                     <div class="task-card-deadline">
                                                         Deadline: <span class="task-deadline-badge <?= $task_deadline_status !== '' ? 'task-deadline-' . $task_deadline_status : '' ?>">
-                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within 24 hours: ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within ' . $task_deadline_hours . ' hour' . ($task_deadline_hours === 1 ? '' : 's') . ': ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
                                                         </span>
                                                     </div>
                                                 <?php } ?>
@@ -1062,7 +1062,7 @@ if (isset($_GET['project'])) {
                                             $profiles_type = $row['profile_type'];
                                             $profiles = $row['profile'];
                                             $task_deadline = trim((string) ($row['deadline'] ?? ''));
-                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline);
+                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline, $task_deadline_hours);
                                             $task_last_moved = $lastMovedByTask[(int) $row['task_id']] ?? "";
                                             if (empty($profiles)) {
                                                 $profiles = file_get_contents('images/Default_pfp.png');
@@ -1078,7 +1078,7 @@ if (isset($_GET['project'])) {
                                                 <?php if ($task_deadline !== '') { ?>
                                                     <div class="task-card-deadline">
                                                         Deadline: <span class="task-deadline-badge <?= $task_deadline_status !== '' ? 'task-deadline-' . $task_deadline_status : '' ?>">
-                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within 24 hours: ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within ' . $task_deadline_hours . ' hour' . ($task_deadline_hours === 1 ? '' : 's') . ': ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
                                                         </span>
                                                     </div>
                                                 <?php } ?>
@@ -1114,7 +1114,7 @@ if (isset($_GET['project'])) {
                                             $profiles_type = $row['profile_type'];
                                             $profiles = $row['profile'];
                                             $task_deadline = trim((string) ($row['deadline'] ?? ''));
-                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline);
+                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline, $task_deadline_hours);
                                             $task_last_moved = $lastMovedByTask[(int) $row['task_id']] ?? "";
                                             if (empty($profiles)) {
                                                 $profiles = file_get_contents('images/Default_pfp.png');
@@ -1128,7 +1128,7 @@ if (isset($_GET['project'])) {
                                                 <?php if ($task_deadline !== '') { ?>
                                                     <div class="task-card-deadline">
                                                         Deadline: <span class="task-deadline-badge <?= $task_deadline_status !== '' ? 'task-deadline-' . $task_deadline_status : '' ?>">
-                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within 24 hours: ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within ' . $task_deadline_hours . ' hour' . ($task_deadline_hours === 1 ? '' : 's') . ': ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
                                                         </span>
                                                     </div>
                                                 <?php } ?>
@@ -1164,7 +1164,7 @@ if (isset($_GET['project'])) {
                                             $profiles_type = $row['profile_type'];
                                             $profiles = $row['profile'];
                                             $task_deadline = trim((string) ($row['deadline'] ?? ''));
-                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline);
+                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline, $task_deadline_hours);
                                             $task_last_moved = $lastMovedByTask[(int) $row['task_id']] ?? "";
                                             if (empty($profiles)) {
                                                 $profiles = file_get_contents('images/Default_pfp.png');
@@ -1180,7 +1180,7 @@ if (isset($_GET['project'])) {
                                                 <?php if ($task_deadline !== '') { ?>
                                                     <div class="task-card-deadline">
                                                         Deadline: <span class="task-deadline-badge <?= $task_deadline_status !== '' ? 'task-deadline-' . $task_deadline_status : '' ?>">
-                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within 24 hours: ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within ' . $task_deadline_hours . ' hour' . ($task_deadline_hours === 1 ? '' : 's') . ': ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
                                                         </span>
                                                     </div>
                                                 <?php } ?>
@@ -1222,7 +1222,7 @@ if (isset($_GET['project'])) {
                                             $profiles_type = $row['profile_type'];
                                             $profiles = $row['profile'];
                                             $task_deadline = trim((string) ($row['deadline'] ?? ''));
-                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline);
+                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline, $task_deadline_hours);
                                             $task_last_moved = $lastMovedByTask[(int) $row['task_id']] ?? "";
                                             if (empty($profiles)) {
                                                 $profiles = file_get_contents('images/Default_pfp.png');
@@ -1238,7 +1238,7 @@ if (isset($_GET['project'])) {
                                                 <?php if ($task_deadline !== '') { ?>
                                                     <div class="task-card-deadline">
                                                         Deadline: <span class="task-deadline-badge <?= $task_deadline_status !== '' ? 'task-deadline-' . $task_deadline_status : '' ?>">
-                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within 24 hours: ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within ' . $task_deadline_hours . ' hour' . ($task_deadline_hours === 1 ? '' : 's') . ': ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
                                                         </span>
                                                     </div>
                                                 <?php } ?>
@@ -1278,7 +1278,7 @@ if (isset($_GET['project'])) {
                                             $profiles_type = $row['profile_type'];
                                             $profiles = $row['profile'];
                                             $task_deadline = trim((string) ($row['deadline'] ?? ''));
-                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline);
+                                            $task_deadline_status = getTaskDeadlineStatus($task_deadline, $task_deadline_hours);
                                             $task_last_moved = $lastMovedByTask[(int) $row['task_id']] ?? "";
                                             if (empty($profiles)) {
                                                 $profiles = file_get_contents('images/Default_pfp.png');
@@ -1294,7 +1294,7 @@ if (isset($_GET['project'])) {
                                                 <?php if ($task_deadline !== '') { ?>
                                                     <div class="task-card-deadline">
                                                         Deadline: <span class="task-deadline-badge <?= $task_deadline_status !== '' ? 'task-deadline-' . $task_deadline_status : '' ?>">
-                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within 24 hours: ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
+                                                            <?= $task_deadline_status === 'overdue' ? 'Overdue: ' : ($task_deadline_status === 'due-soon' ? 'Due within ' . $task_deadline_hours . ' hour' . ($task_deadline_hours === 1 ? '' : 's') . ': ' : '') ?><?= htmlspecialchars($task_deadline, ENT_QUOTES, 'UTF-8') ?>
                                                         </span>
                                                     </div>
                                                 <?php } ?>

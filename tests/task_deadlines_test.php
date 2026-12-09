@@ -26,4 +26,12 @@ foreach ($cases as [$deadline, $expected]) {
     }
 }
 
+$deadline = $now->modify('+5 hours 15 minutes')->format('m/d/Y h:i a');
+$hoursRemaining = null;
+getTaskDeadlineStatus($deadline, $hoursRemaining);
+if ($hoursRemaining !== 6) {
+    fwrite(STDERR, "FAIL: expected 6 hours remaining, got " . var_export($hoursRemaining, true) . "\n");
+    exit(1);
+}
+
 echo "PASS: task deadline status\n";
